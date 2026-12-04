@@ -9,6 +9,26 @@
   food per agent by generation, and a running comparison. It starts on a click and pauses off screen.
 - **`fixtures/golden.json` gains `run_random`**, a run with selection off, so the Python and
   JavaScript engines are tested against each other on that path too.
+- **Undo after a restart in the web demo.** Restarting, switching population or changing the seed
+  once a run has three or more browser generations offers an Undo for six seconds, which brings
+  the run back exactly as it was.
+
+### Changed
+
+- Web demo interaction fixes, UI only (the engine is untouched):
+  - Space toggles play after clicking the arena instead of scrolling the page.
+  - While the trained population loads, the arena shows its grid, a loading message after
+    300 ms, and the playback controls are disabled; choosing "From scratch" meanwhile is no
+    longer overridden when the download lands.
+  - Agents under the pointer get a ring and a pointer cursor; the pick radius is at least
+    22 CSS px at any canvas size.
+  - When an inspected agent's generation ends, the inspector says it is following the leader.
+  - On narrow screens the inspected agent's food and energy appear in the arena's overlay, and
+    the legend sits under the arena instead of being hidden.
+  - Radio groups (speed, population) use arrow keys, Home and End, with a single tab stop.
+  - The progress chart's tooltip moves below or beside the points when there is no room above.
+  - The selection on/off chart fills its width, has a key, and shows generation 0 of both
+    worlds before it runs.
 
 ## 2.0.0 — 2026-10-16
 

@@ -304,6 +304,27 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
   background: var(--bg);
 }
 #arena { display: block; width: 100%; height: auto; aspect-ratio: 960 / 600; cursor: crosshair; }
+#arena.over-agent { cursor: pointer; }
+.is-loading #arena { cursor: progress; }
+.is-loading .hud { visibility: hidden; }
+
+.arena-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: rgba(11, 15, 20, 0.85);
+  color: var(--soft);
+  font: 13px var(--mono);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: fade-in var(--dur-slow) var(--ease-out);
+}
+.arena-loading[hidden] { display: none; }
+@keyframes fade-in { from { opacity: 0; } }
 
 .hud {
   position: absolute;
@@ -320,6 +341,7 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
   font-variant-numeric: tabular-nums;
 }
 .hud b { color: var(--text); font-weight: 500; }
+.hud-focus { display: none; }
 
 .key {
   position: absolute;
@@ -367,6 +389,9 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
 .btn:hover, .seg button:hover { background: var(--surface-2); }
 .btn-primary { min-width: 84px; background: var(--amber); border-color: var(--amber); color: var(--bg); font-weight: 600; }
 .btn-primary:hover { background: var(--amber-hi); }
+.btn:disabled, .btn:disabled:hover { opacity: 0.45; cursor: not-allowed; background: var(--surface); }
+.btn-primary:disabled, .btn-primary:disabled:hover { background: var(--amber); }
+.seg button:disabled { color: var(--dim); cursor: not-allowed; }
 
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-left: -1px; }
@@ -385,7 +410,28 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
   color: var(--text);
   font: 13px var(--mono);
 }
-.hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* The undo offer takes the hint's place, so nothing below it moves. */
+.hint-row { display: grid; margin-top: 10px; }
+.hint-row > * { grid-area: 1 / 1; transition: opacity var(--dur) var(--ease-out); }
+.undo { display: flex; align-items: center; gap: 4px; color: var(--soft); font: 13px var(--mono); opacity: 0; pointer-events: none; }
+.hint-row.undo-on .hint { opacity: 0; visibility: hidden; }
+.hint-row.undo-on .undo { opacity: 1; pointer-events: auto; }
+.btn-link {
+  appearance: none;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--amber);
+  font: 600 13px var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.btn-link:hover { color: var(--amber-hi); }
 
 /* Side cards */
 
@@ -494,8 +540,18 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
 @media (max-width: 640px) {
   h1 { font-size: 24px; }
   .lede { font-size: 15px; }
-  .key { display: none; }
-  .hud { gap: 10px; font-size: 11.5px; }
+  .key {
+    position: static;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font-size: 11.5px;
+  }
+  .hud { flex-wrap: wrap; gap: 2px 10px; max-width: calc(100% - 20px); font-size: 11.5px; }
+  .hud-focus { display: block; flex-basis: 100%; color: var(--soft); }
   .explain { grid-template-columns: 1fr; }
 }
 

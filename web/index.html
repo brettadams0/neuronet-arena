@@ -44,13 +44,15 @@
 
   <div class="layout">
     <section class="stage" aria-label="Simulation">
-      <div class="arena-frame">
+      <div class="arena-frame" id="arena-frame">
         <canvas id="arena" width="960" height="600" aria-label="The arena: agents, food and hazards. Click an agent to inspect its network."></canvas>
         <div class="hud" aria-live="off">
           <span><b id="hud-gen">Generation 0</b></span>
           <span id="hud-step">step 0 / 600</span>
           <span id="hud-alive">40 alive</span>
+          <span id="hud-focus" class="hud-focus"></span>
         </div>
+        <p id="arena-loading" class="arena-loading" role="status" hidden>Loading the Python-trained population…</p>
         <ul class="key" aria-label="Legend">
           <li><i class="k-food"></i>food</li>
           <li><i class="k-hazard"></i>hazard</li>
@@ -79,7 +81,10 @@
           <button id="restart" class="btn" type="button">Restart</button>
         </div>
       </div>
-      <p class="hint">Click an agent to inspect it, or empty space to follow the leader. <kbd>Space</kbd> pauses, <kbd>N</kbd> finishes the generation.</p>
+      <div class="hint-row" id="hint-row">
+        <p class="hint">Click an agent to inspect it, or empty space to follow the leader. <kbd>Space</kbd> pauses, <kbd>N</kbd> finishes the generation.</p>
+        <div id="undo" class="undo" role="status"><span id="undo-text"></span> <button id="undo-button" class="btn-link" type="button" hidden>Undo</button></div>
+      </div>
     </section>
 
     <aside class="side">

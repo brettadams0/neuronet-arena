@@ -16,6 +16,7 @@ const COLORS = {
   dead: "#2f3b4a",
   vision: "rgba(255, 180, 84, 0.22)",
   trail: "255, 180, 84",
+  hover: "rgba(231, 236, 242, 0.75)",
 };
 
 const TRAIL = 90;
@@ -38,6 +39,8 @@ export class ArenaView {
     this.trailOwner = -1;
     this.trailGeneration = -1;
     this.scale = 1;
+    /** @type {(() => void) | null} called after a resize clears the canvas */
+    this.onresize = null;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -47,11 +50,12 @@ export class ArenaView {
     const cssW = this.canvas.clientWidth || this.worldW;
     const w = Math.round(cssW * dpr);
     const h = Math.round((cssW * this.worldH / this.worldW) * dpr);
+    this.scale = w / this.worldW;
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
+      this.onresize?.();
     }
-    this.scale = w / this.worldW;
   }
 
   /**
@@ -71,8 +75,9 @@ export class ArenaView {
    * @param {Simulation} sim
    * @param {number} leader   index of the current leader
    * @param {number} focus    index of the agent being inspected
+   * @param {number | null} [hover] index of the agent under the pointer
    */
-  draw(sim, leader, focus) {
+  draw(sim, leader, focus, hover = null) {
     const { ctx, scale } = this;
     const cfg = sim.cfg;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -148,6 +153,16 @@ export class ArenaView {
     }
     const lead = sim.agents[leader];
     if (lead && lead.alive) this.drawAgent(lead, COLORS.leader, 1, cfg.agent_radius * 1.2);
+
+    // A ring around the agent a click would select.
+    const hovered = hover === null ? undefined : sim.agents[hover];
+    if (hovered && hover !== focus) {
+      ctx.strokeStyle = COLORS.hover;
+      ctx.lineWidth = 1.5 / scale;
+      ctx.beginPath();
+      ctx.arc(hovered.x, hovered.y, cfg.agent_radius * 2.6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   /**

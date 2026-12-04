@@ -422,8 +422,10 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
   background: var(--bg);
   font: 12px var(--sans);
   white-space: nowrap;
-  transform: translate(-50%, -100%);
+  transform: translateX(-50%);
 }
+.tooltip.side-left { transform: translateX(-100%); }
+.tooltip.side-right { transform: none; }
 .tooltip .t-gen { color: var(--muted); font: 11px var(--mono); }
 .tooltip .t-row { display: flex; align-items: center; gap: 6px; }
 .tooltip .t-row i { width: 10px; height: 2px; }
@@ -504,10 +506,21 @@ h1 { margin: 0 0 8px; font: 600 30px/1.2 var(--mono); letter-spacing: -0.01em; }
 .compare-grid figure { margin: 0; }
 .compare-grid canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
 .compare-grid figcaption { margin-top: 4px; color: var(--muted); font: 12px/1.5 var(--mono); }
-.cmp-chart { display: block; width: 100%; max-height: 140px; margin-top: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
-.cmp-chart polyline { fill: none; stroke-width: 1.6; }
+.cmp-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-top: 14px; }
+.legend .cmp-on { background: var(--amber); }
+.legend .cmp-off { background: var(--muted); }
+.cmp-chart { position: relative; height: 140px; margin-top: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+.cmp-chart svg { display: block; width: 100%; height: 100%; }
+.cmp-chart polyline, .cmp-chart line { fill: none; vector-effect: non-scaling-stroke; }
+.cmp-chart polyline { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cmp-chart .grid { stroke: var(--border); stroke-width: 1; }
 .cmp-chart .on { stroke: var(--amber); }
 .cmp-chart .off { stroke: var(--muted); }
-.cmp-chart text { fill: var(--muted); font: 9px var(--mono); }
+.cmp-y, .cmp-x, .cmp-empty { position: absolute; color: var(--muted); font: 10.5px var(--mono); font-variant-numeric: tabular-nums; pointer-events: none; }
+.cmp-y { left: 6px; top: calc(18% - 15px); }
+.cmp-y0 { top: calc(84% + 3px); }
+.cmp-x { right: 6px; bottom: 2px; }
+.cmp-empty { inset: 0; display: grid; place-items: center; font: 12px var(--sans); }
+.cmp-empty[hidden] { display: none; }
 .compare-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
 .cmp-status { margin: 0; color: var(--soft); font: 13px/1.5 var(--mono); }

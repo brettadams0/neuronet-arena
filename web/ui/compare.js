@@ -2,7 +2,8 @@
 // live. Two Simulations from the same seed and the same world; the right one
 // has `selection: "random"` (parents drawn uniformly, no elites), so fitness is
 // computed but never used. Both engines agree on that run bit for bit
-// (fixtures/golden.json "run_random"). Starts on a click, pauses off screen.
+// (fixtures/golden.json "run_random"). Generation 0 is drawn on load as a
+// poster frame; it runs on a click and pauses off screen.
 
 import { makeConfig } from "../src/config.js";
 import { rank } from "../src/evolution.js";
@@ -24,6 +25,10 @@ function $(id) {
 const run = /** @type {HTMLButtonElement} */ ($("cmp-run"));
 const status = $("cmp-status");
 const chart = $("cmp-chart");
+const yMax = $("cmp-y-max");
+const xLabel = $("cmp-x");
+const empty = $("cmp-empty");
+const yZero = $("cmp-y0");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** @typedef {{ sim: Simulation, view: ArenaView, means: number[], stats: HTMLElement }} Side */
@@ -31,6 +36,10 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** @type {Side[]} */
 let sides = [];
 let playing = false, visible = false, started = false;
+
+// Chart geometry in viewBox units (300 × 100, stretched to fit): the top and
+// bottom bands leave room for the HTML labels laid over the plot.
+const TOP = 18, BOTTOM = 84, INSET = 4;
 
 /**
  * @param {string} id
@@ -41,7 +50,11 @@ function makeSide(id, selection) {
   const sim = new Simulation(makeConfig({ selection }), 1);
   sim.beginGeneration();
   const canvas = /** @type {HTMLCanvasElement} */ ($(id));
-  return { sim, view: new ArenaView(canvas, sim.cfg.width, sim.cfg.height), means: [], stats: $(`${id}-stats`) };
+  /** @type {Side} */
+  const side = { sim, view: new ArenaView(canvas, sim.cfg.width, sim.cfg.height), means: [], stats: $(`${id}-stats`) };
+  // Resizing clears a canvas; while paused nothing else would redraw it.
+  side.view.onresize = () => { if (!playing) draw(side); };
+  return side;
 }
 
 /**
@@ -72,12 +85,18 @@ function draw(side) {
 
 function drawChart() {
   const n = Math.max(...sides.map((s) => s.means.length));
-  if (n < 2) { chart.innerHTML = ""; return; }
-  const max = Math.max(1, ...sides.flatMap((s) => s.means));
+  empty.hidden = n >= 2;
+  yZero.hidden = n < 2;
+  if (n < 2) { chart.innerHTML = ""; yMax.textContent = xLabel.textContent = ""; return; }
+  const max = Math.max(1, Math.ceil(Math.max(...sides.flatMap((s) => s.means))));
+  /** @param {number} v */
+  const y = (v) => BOTTOM - (v / max) * (BOTTOM - TOP);
   /** @param {number[]} m */
-  const line = (m) => m.map((v, i) => `${(i / (n - 1)) * 290 + 5},${95 - (v / max) * 85}`).join(" ");
-  chart.innerHTML = `<polyline class="on" points="${line(sides[0].means)}"/><polyline class="off" points="${line(sides[1].means)}"/>`
-    + `<text x="5" y="10">${max.toFixed(0)}</text><text x="295" y="10" text-anchor="end">generation ${n}</text>`;
+  const line = (m) => m.map((v, i) => `${INSET + (i / (n - 1)) * (300 - 2 * INSET)},${y(v)}`).join(" ");
+  chart.innerHTML = `<line class="grid" x1="0" x2="300" y1="${TOP}" y2="${TOP}"/><line class="grid" x1="0" x2="300" y1="${BOTTOM}" y2="${BOTTOM}"/>`
+    + `<polyline class="off" points="${line(sides[1].means)}"/><polyline class="on" points="${line(sides[0].means)}"/>`;
+  yMax.textContent = String(max);
+  xLabel.textContent = `generation ${n - 1}`;
   const [on, off] = sides.map((s) => s.means.at(-1) ?? 0);
   status.textContent = `After ${n} generations: ${on.toFixed(1)} food per agent with selection, ${off.toFixed(1)} without.`;
 }
@@ -103,9 +122,13 @@ function setPlaying(on) {
 }
 
 run.addEventListener("click", () => {
-  if (!started) { sides = [makeSide("cmp-on", "tournament"), makeSide("cmp-off", "random")]; started = true; for (const s of sides) draw(s); }
+  started = true;
   setPlaying(!playing);
 });
+
+// Poster frame: both worlds at generation 0, before anything runs.
+sides = [makeSide("cmp-on", "tournament"), makeSide("cmp-off", "random")];
+for (const s of sides) draw(s);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && playing) requestAnimationFrame(frame); });
 new IntersectionObserver((entries) => {
   visible = entries[0].isIntersecting;

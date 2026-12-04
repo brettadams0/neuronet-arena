@@ -161,7 +161,20 @@
         <figcaption>Selection off · <span id="cmp-off-stats">not started</span></figcaption>
       </figure>
     </div>
-    <svg class="cmp-chart" id="cmp-chart" viewBox="0 0 300 100" role="img" aria-label="Food eaten per agent by generation: selection on in amber, off in grey"></svg>
+    <div class="cmp-chart-head">
+      <span class="meta">Mean food per agent, by generation</span>
+      <ul class="legend">
+        <li><i class="line cmp-on"></i>selection on</li>
+        <li><i class="line cmp-off"></i>selection off</li>
+      </ul>
+    </div>
+    <div class="cmp-chart" id="cmp-chart-box">
+      <svg id="cmp-chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Mean food per agent, by generation: selection on in amber, off in grey"></svg>
+      <span class="cmp-y" id="cmp-y-max"></span>
+      <span class="cmp-y cmp-y0" id="cmp-y0" hidden>0</span>
+      <span class="cmp-x" id="cmp-x"></span>
+      <span class="cmp-empty" id="cmp-empty">The lines start once both runs finish a generation.</span>
+    </div>
     <div class="compare-controls">
       <button id="cmp-run" class="btn btn-primary" type="button">Run side by side</button>
       <p id="cmp-status" class="cmp-status" role="status"></p>

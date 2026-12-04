@@ -2,6 +2,8 @@
 // SVG line chart with a crosshair tooltip. When the run was resumed from the
 // Python-trained snapshot, a hairline marks where the browser took over.
 
+import { tipPlacement } from "./logic.js";
+
 /** @typedef {import("../src/simulation.js").GenerationStats} GenerationStats */
 
 const NS = "http://www.w3.org/2000/svg";
@@ -191,7 +193,14 @@ export class Chart {
       tip.append(row);
     }
     tip.hidden = false;
-    tip.style.left = `${Math.max(50, Math.min(w - 50, x))}px`;
-    tip.style.top = `${Math.max(46, sy(d.best) - 8)}px`;
+    // Above the points if there is room inside the chart, else below, else beside.
+    const top = Math.min(sy(d.best), sy(d.mean));
+    const bottom = Math.max(sy(d.best), sy(d.mean));
+    const place = tipPlacement(top, bottom, tip.offsetHeight, h);
+    const left = x > w / 2;
+    tip.classList.toggle("side-left", place.side && left);
+    tip.classList.toggle("side-right", place.side && !left);
+    tip.style.left = `${place.side ? x + (left ? -10 : 10) : Math.max(50, Math.min(w - 50, x))}px`;
+    tip.style.top = `${place.y}px`;
   }
 }

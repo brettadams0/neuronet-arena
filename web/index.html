@@ -4,39 +4,46 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>neuronet-arena · Does it evolve? | Brett Adams</title>
-<meta name="description" content="Two copies of one pond, identical at generation 0; only one is allowed to evolve. Drag the divider to compare selection on and off, running bit-for-bit identically to Python.">
+<title>neuronet-arena | Brett Adams</title>
+<meta name="description" content="Forty agents with hand-written neural networks evolve to forage in the browser with bit-for-bit Python parity.">
 <meta name="theme-color" content="#04161A">
-<meta property="og:title" content="neuronet-arena · Does it evolve? | Brett Adams">
-<meta property="og:description" content="Two copies of one pond from the same seed: selection on to the left, selection off to the right. Bit-for-bit identical to the Python engine.">
+<meta property="og:title" content="neuronet-arena">
+<meta property="og:description" content="Forty agents with hand-written neural networks evolve to forage in the browser with bit-for-bit Python parity.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://brettadams.ca/neuronet-arena/">
 <meta property="og:image" content="https://brettadams.ca/neuronet-arena/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="neuronet-arena">
+<meta name="twitter:description" content="Forty agents with hand-written neural networks evolve to forage in the browser with bit-for-bit Python parity.">
+<meta name="twitter:image" content="https://brettadams.ca/neuronet-arena/og.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2304161A'/%3E%3Cpath d='M22 16 9 9v14z' fill='%23E9F2EC'/%3E%3Ccircle cx='25' cy='9' r='3.2' fill='%23C8F169'/%3E%3C/svg%3E">
 <link rel="canonical" href="https://brettadams.ca/neuronet-arena/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","@id":"https://brettadams.ca/neuronet-arena/#app","url":"https://brettadams.ca/neuronet-arena/","name":"neuronet-arena","description":"Forty agents with hand-written neural networks evolve to forage in the browser with bit-for-bit Python parity.","operatingSystem":"Any","browserRequirements":"Requires JavaScript for interaction","isAccessibleForFree":true,"image":"https://brettadams.ca/neuronet-arena/og.png","author":{"@id":"https://brettadams.ca/#person"}}
+</script>
 <link rel="preload" href="./fonts/newsreader-72-500.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/ibm-plex-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./spine.css">
 <script src="./spine.js"></script>
+<script src="./telemetry.js" defer></script>
 <link rel="stylesheet" href="./styles.css">
 <script type="module" src="./ui/app.js"></script>
 </head>
-<body data-ba-world="neuronet-arena">
+<body data-ba-world="neuronet-arena" data-ba-page="demo-neuronet-arena" data-ba-telemetry="none">
 
 <a class="ba-skip" href="#main">Skip to content</a>
 <nav class="ba-bar" aria-label="Brett Adams">
   <a class="ba-home" href="/#neuronet-arena"><span aria-hidden="true">←</span> Brett Adams</a>
   <span class="ba-here">neuronet-arena</span>
   <div class="ba-links">
-    <a href="/projects/neuronet-arena/">Case study</a>
-    <a href="https://github.com/brettadams0/neuronet-arena">Source</a>
+    <a href="/projects/neuronet-arena/" data-proof-project="neuronet-arena" data-proof-dest="case" data-proof-slot="return">Case study</a>
+    <a href="https://github.com/brettadams0/neuronet-arena" data-proof-project="neuronet-arena" data-proof-dest="source" data-proof-slot="return">Source</a>
   </div>
   <details class="ba-more">
     <summary>Links</summary>
     <div>
-      <a href="/projects/neuronet-arena/">Case study</a>
-      <a href="https://github.com/brettadams0/neuronet-arena">Source</a>
+      <a href="/projects/neuronet-arena/" data-proof-project="neuronet-arena" data-proof-dest="case" data-proof-slot="return">Case study</a>
+      <a href="https://github.com/brettadams0/neuronet-arena" data-proof-project="neuronet-arena" data-proof-dest="source" data-proof-slot="return">Source</a>
     </div>
   </details>
 </nav>
@@ -46,7 +53,7 @@
     <div class="pond-stage" id="pond-stage" data-ba-stage>
       <header class="pond-head">
         <h1>Does it evolve?</h1>
-        <p class="pond-lede">Same seed, same world. Selection is on to the left and off to the right.</p>
+        <p class="pond-lede">Watch agents compete for food, then compare what happens with and without selection — same seed, same world.</p>
       </header>
 
       <div class="pond-canvas-wrap" id="pond-wrap">
@@ -296,13 +303,26 @@
   <div class="next-inner">
     <div class="next-project">
       <span class="next-label">Next world</span>
-      <a class="next-link" href="/border-waits/">border-waits · Turn the clock <span aria-hidden="true">→</span></a>
+      <a class="next-link" href="/border-waits/" data-proof-project="border-waits" data-proof-dest="demo" data-proof-slot="next">border-waits · Turn the clock <span aria-hidden="true">→</span></a>
     </div>
     <div class="next-links">
-      <a href="/#neuronet-arena">All projects</a>
-      <a href="https://github.com/brettadams0/neuronet-arena">MIT source</a>
+      <a href="/projects/neuronet-arena/" data-proof-project="neuronet-arena" data-proof-dest="case" data-proof-slot="next">Read the experiment</a>
+      <a href="https://github.com/brettadams0/neuronet-arena" data-proof-project="neuronet-arena" data-proof-dest="source" data-proof-slot="next">Source</a>
       <a href="https://brettadams.ca/#contact">Contact</a>
     </div>
+  </div>
+  <div class="next-privacy">
+    <details class="privacy-choices" data-privacy-choices>
+      <summary>Privacy choices</summary>
+      <div class="privacy-panel">
+        <p class="privacy-status" data-consent-status>Analytics off.</p>
+        <p class="privacy-note">Analytics are off by default and never collect form inputs, query strings or personal data. Browser Do Not Track and Global Privacy Control signals always override this setting.</p>
+        <div class="privacy-actions">
+          <button type="button" class="btn privacy-btn" data-consent-btn="granted" aria-pressed="false">Allow analytics</button>
+          <button type="button" class="btn privacy-btn" data-consent-btn="denied" aria-pressed="true">Decline analytics</button>
+        </div>
+      </div>
+    </details>
   </div>
 </footer>
 

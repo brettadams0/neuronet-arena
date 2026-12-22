@@ -693,7 +693,8 @@ html.no-js .notes-gen,
 html.no-js .notes-stats,
 html.no-js .notes-chart,
 html.no-js #inspector,
-html.no-js #same-bits {
+html.no-js #same-bits,
+html.no-js .next-privacy {
   display: none;
 }
 
@@ -1109,6 +1110,64 @@ html.no-js #same-bits {
 .next-links a:hover {
   color: var(--ba-link);
   text-decoration: underline;
+}
+
+.next-privacy {
+  max-width: 1200px;
+  margin: var(--ba-s16) auto 0;
+  padding-top: var(--ba-s12);
+  border-top: 1px solid var(--ba-hair);
+}
+
+.privacy-choices summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--ba-fs-14);
+  color: var(--ba-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.privacy-choices summary:hover {
+  color: var(--ba-text);
+}
+
+.privacy-panel {
+  margin-top: var(--ba-s8);
+  padding: var(--ba-s16);
+  border: 1px solid var(--ba-line);
+  background: var(--ba-bg);
+  display: grid;
+  gap: var(--ba-s12);
+  max-width: 40rem;
+}
+
+.privacy-status {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--ba-fs-14);
+  color: var(--ba-text);
+}
+
+.privacy-note {
+  margin: 0;
+  font-size: var(--ba-fs-14);
+  line-height: 1.5;
+  color: var(--ba-muted);
+}
+
+.privacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ba-s8);
+}
+
+.privacy-btn[aria-pressed="true"] {
+  border-color: var(--ba-link);
+  color: var(--ba-link);
+  font-weight: 600;
 }
 
 /* -- Small mobile (320px) --------------------------------------------------- */

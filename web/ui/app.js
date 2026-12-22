@@ -31,6 +31,40 @@ document.documentElement.classList.remove("no-js");
 /** @typedef {import("./chart.js").SplitPoint} SplitPoint */
 
 /**
+ * @typedef {object} BATelemetry
+ * @property {(options: { provider: "none" | "ga4" | "posthog" | "clarity", key?: string, host?: string, page: string }) => void} init
+ * @property {(choice: "granted" | "denied") => void} setConsent
+ * @property {(event: string, properties?: Record<string, string | number>) => void} track
+ * @property {() => boolean} enabled
+ */
+
+/** @returns {BATelemetry | null} */
+function telemetry() {
+  const w = /** @type {{ baTelemetry?: BATelemetry }} */ (/** @type {unknown} */ (window));
+  return w.baTelemetry ?? null;
+}
+
+const telemetryState = {
+  started: false,
+  aha: false,
+  pendingAha: false,
+};
+
+function trackDemoStart() {
+  if (telemetryState.started) return;
+  telemetryState.started = true;
+  telemetry()?.track("demo_start", { project_id: "neuronet-arena" });
+}
+
+function flushDemoAha() {
+  if (!telemetryState.pendingAha || telemetryState.aha) return;
+  telemetryState.pendingAha = false;
+  telemetryState.aha = true;
+  if (!telemetryState.started) trackDemoStart();
+  telemetry()?.track("demo_aha", { project_id: "neuronet-arena", result: "comparison" });
+}
+
+/**
  * @template {Element} T
  * @param {string} id
  * @returns {T}
@@ -252,11 +286,13 @@ function completeGeneration() {
   ui.statOnMean.textContent = pt.on.toFixed(2);
   ui.statOffMean.textContent = pt.off.toFixed(2);
   updateTakeaway();
+  if (!telemetryState.aha) telemetryState.pendingAha = true;
 }
 
 /** Finish the current generation immediately (N key / Next gen button). */
 function finishGeneration() {
   if (state.reducedComputing) return;
+  trackDemoStart();
   while (!state.simOn.done || !state.simOff.done) stepPair();
   completeGeneration();
   if (state.evolving && state.simOn.generation >= EVOLVE_TARGET_GEN) {
@@ -306,6 +342,7 @@ function drawPond() {
   const aliveOff = simOff.agents.filter((a) => a.alive).length;
   ui.statOnAlive.textContent = `${aliveOn} alive`;
   ui.statOffAlive.textContent = `${aliveOff} alive`;
+  flushDemoAha();
 }
 
 function drawInspector() {
@@ -549,6 +586,7 @@ function triggerPrimaryAction() {
     return;
   }
   if (next.action === "evolve") {
+    trackDemoStart();
     if (isReducedMotion()) {
       runReducedEvolve();
       return;
@@ -556,6 +594,7 @@ function triggerPrimaryAction() {
     setPaused(false);
     return;
   }
+  trackDemoStart();
   if (isReducedMotion()) {
     finishGeneration();
     return;
@@ -569,6 +608,7 @@ function triggerPrimaryAction() {
 function setSplit(pct) {
   const next = clampSplit(pct);
   if (next === state.split && ui.divider.value === String(next)) return;
+  trackDemoStart();
   state.split = next;
   ui.divider.value = String(next);
   ui.divider.setAttribute("aria-valuetext", `${next}% selection on, ${100 - next}% selection off`);
@@ -643,6 +683,7 @@ function setSpeed(speed) {
 for (const b of document.querySelectorAll("[data-speed]")) {
   b.addEventListener("click", () => {
     const v = /** @type {HTMLElement} */ (b).dataset.speed;
+    trackDemoStart();
     setSpeed(v === "max" ? Infinity : Number(v));
     state.evolving = false;
     if (state.paused && !isReducedMotion()) setPaused(false);
@@ -832,6 +873,7 @@ ui.pond.addEventListener("click", (e) => {
   const picked = nearestAgent(sim.agents, hit.x, hit.y, r);
   state.focus = picked;
   if (picked !== null) {
+    trackDemoStart();
     state.inspectSide = hit.side;
     const btn = document.querySelector(`[data-side="${hit.side}"]`);
     if (btn instanceof HTMLElement) checkRadio('[aria-label="Inspect world"]', btn);
@@ -839,6 +881,18 @@ ui.pond.addEventListener("click", (e) => {
   drawPond();
   drawInspector();
 });
+
+for (const link of document.querySelectorAll("a[data-proof-project]")) {
+  link.addEventListener("click", () => {
+    const el = /** @type {HTMLElement} */ (link);
+    const projectId = el.dataset.proofProject;
+    const destination = el.dataset.proofDest;
+    const slot = el.dataset.proofSlot;
+    if (projectId && destination && slot) {
+      telemetry()?.track("proof_open", { project_id: projectId, destination, slot });
+    }
+  });
+}
 
 // -- keyboard shortcuts (Space, N) --------------------------------------------
 
@@ -1081,6 +1135,7 @@ document.addEventListener("visibilitychange", () => {
 
 // -- boot (single crisp initial frame, zero background loops) -----------------
 
+telemetry()?.init({ provider: "none", page: "demo-neuronet-arena" });
 ui.pondStage.style.setProperty("--split", String(state.split));
 syncHistoryUI();
 drawPond();

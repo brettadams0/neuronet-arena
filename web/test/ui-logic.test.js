@@ -173,3 +173,33 @@ test("resolveSeedInput clamps seed strings and reduced-motion compute stays canc
   assert.match(appSrc, /REDUCED_QUERY\.addEventListener\("change"/);
 });
 
+test("growth metadata, JSON-LD WebApplication, telemetry adapter and privacy disclosure match contract", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const telemetrySrc = readFileSync(new URL("../telemetry.js", import.meta.url), "utf8");
+
+  assert.match(telemetrySrc, /^\/\* ba-telemetry v1 \*\//);
+  assert.match(html, /<script src="\.\/telemetry\.js" defer><\/script>/);
+  assert.match(html, /data-ba-page="demo-neuronet-arena"/);
+  assert.match(html, /data-ba-telemetry="none"/);
+  assert.match(html, /data-privacy-choices/);
+  assert.match(html, /Allow analytics/);
+  assert.match(html, /Decline analytics/);
+  assert.match(html, /Read the experiment/);
+
+  const ldMatch = /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(html);
+  assert.ok(ldMatch, "JSON-LD script missing");
+  const ld = JSON.parse(ldMatch[1]);
+  assert.equal(ld["@context"], "https://schema.org");
+  assert.equal(ld["@type"], "WebApplication");
+  assert.equal(ld["@id"], "https://brettadams.ca/neuronet-arena/#app");
+  assert.equal(ld.url, "https://brettadams.ca/neuronet-arena/");
+  assert.equal(ld.name, "neuronet-arena");
+  assert.equal(ld.image, "https://brettadams.ca/neuronet-arena/og.png");
+  assert.equal(ld.isAccessibleForFree, true);
+  assert.deepEqual(ld.author, { "@id": "https://brettadams.ca/#person" });
+  for (const forbidden of ["aggregateRating", "review", "offers", "Product", "FAQPage"]) {
+    assert.equal(Object.hasOwn(ld, forbidden), false, `unexpected JSON-LD key ${forbidden}`);
+  }
+});
+
+

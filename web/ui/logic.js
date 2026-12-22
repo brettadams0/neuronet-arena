@@ -98,3 +98,89 @@ export function tipPlacement(top, bottom, height, chartHeight, gap = 8) {
   const mid = (top + bottom) / 2 - height / 2;
   return { y: Math.max(0, Math.min(chartHeight - height, mid)), side: true };
 }
+
+/**
+ * Clamp a divider percentage into an integer in [0, 100].
+ * @param {number} value
+ * @returns {number}
+ */
+export function clampSplit(value) {
+  if (!Number.isFinite(value)) return 50;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+/**
+ * Pixel x-coordinate of the split seam inside a canvas of width `canvasWidth`.
+ * Guaranteed 0 at 0% and `canvasWidth` at 100%.
+ * @param {number} canvasWidth
+ * @param {number} percent integer in [0, 100]
+ * @returns {number}
+ */
+export function splitPixel(canvasWidth, percent) {
+  const p = clampSplit(percent);
+  if (p <= 0) return 0;
+  if (p >= 100) return canvasWidth;
+  return Math.round((canvasWidth * p) / 100);
+}
+
+/**
+ * Uniform letterbox transform fitting a world of (worldW × worldH) inside a
+ * canvas of (canvasW × canvasH) without distorting circles.
+ * @param {number} canvasW
+ * @param {number} canvasH
+ * @param {number} worldW
+ * @param {number} worldH
+ * @returns {{ scale: number, offsetX: number, offsetY: number }}
+ */
+export function fitWorld(canvasW, canvasH, worldW, worldH) {
+  if (!(canvasW > 0) || !(canvasH > 0)) return { scale: 1, offsetX: 0, offsetY: 0 };
+  const scale = Math.min(canvasW / worldW, canvasH / worldH);
+  return {
+    scale,
+    offsetX: (canvasW - worldW * scale) / 2,
+    offsetY: (canvasH - worldH * scale) / 2,
+  };
+}
+
+/**
+ * Keep two SVG end-of-line labels separated by at least `minGap` pixels inside
+ * [top, bottom], preserving their vertical order.
+ * @param {number} yA
+ * @param {number} yB
+ * @param {number} minGap
+ * @param {number} top
+ * @param {number} bottom
+ * @returns {[number, number]}
+ */
+export function separateLabels(yA, yB, minGap, top, bottom) {
+  let a = Math.max(top, Math.min(bottom, yA));
+  let b = Math.max(top, Math.min(bottom, yB));
+  const diff = b - a;
+  if (Math.abs(diff) >= minGap) return [a, b];
+  const mid = (a + b) / 2;
+  const aFirst = a <= b;
+  let hi = mid - minGap / 2;
+  let lo = mid + minGap / 2;
+  if (hi < top) {
+    hi = top;
+    lo = Math.min(bottom, top + minGap);
+  } else if (lo > bottom) {
+    lo = bottom;
+    hi = Math.max(top, bottom - minGap);
+  }
+  return aFirst ? [hi, lo] : [lo, hi];
+}
+
+/**
+ * Target step index for a generation paced to last at least `minGenMs` during
+ * the Evolve burst. Returns `totalSteps` once `elapsedMs >= minGenMs`.
+ * @param {number} elapsedMs
+ * @param {number} totalSteps
+ * @param {number} minGenMs
+ * @returns {number}
+ */
+export function evolveTargetStep(elapsedMs, totalSteps, minGenMs) {
+  if (!(minGenMs > 0) || elapsedMs >= minGenMs) return totalSteps;
+  if (elapsedMs <= 0) return 0;
+  return Math.max(1, Math.min(totalSteps, Math.ceil((elapsedMs / minGenMs) * totalSteps)));
+}

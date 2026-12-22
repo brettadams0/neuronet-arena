@@ -1,4 +1,5 @@
-// The page's pure helpers: hit targets, undo, radio-group keys, tooltip placement.
+// The page's pure helpers: hit targets, undo, radio-group keys, tooltip placement,
+// split divider mapping, aspect-fit transform, label separation and evolve pacing.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -6,9 +7,14 @@ import { test } from "node:test";
 import {
   MIN_PICK_CSS_PX,
   MIN_PICK_WORLD_PX,
+  clampSplit,
+  evolveTargetStep,
+  fitWorld,
   nearestAgent,
   pickRadius,
   rovingIndex,
+  separateLabels,
+  splitPixel,
   tipPlacement,
   undoTarget,
 } from "../ui/logic.js";
@@ -60,4 +66,42 @@ test("the tooltip sits above the points, else below, else beside them", () => {
   assert.deepEqual(tipPlacement(30, 60, 50, 170), { y: 68, side: false });
   assert.deepEqual(tipPlacement(30, 150, 50, 170), { y: 65, side: true });
   assert.deepEqual(tipPlacement(10, 165, 60, 170), { y: 57.5, side: true });
+});
+
+test("split divider clamps to [0, 100] and maps 0/100 to exact canvas edges", () => {
+  assert.equal(clampSplit(-10), 0);
+  assert.equal(clampSplit(150), 100);
+  assert.equal(clampSplit(49.6), 50);
+  assert.equal(clampSplit(Number.NaN), 50);
+  assert.equal(splitPixel(1140, 0), 0);
+  assert.equal(splitPixel(1140, 100), 1140);
+  assert.equal(splitPixel(1140, 50), 570);
+});
+
+test("fitWorld preserves aspect ratio and centers the world inside the canvas", () => {
+  const exact = fitWorld(960, 600, 960, 600);
+  assert.deepEqual(exact, { scale: 1, offsetX: 0, offsetY: 0 });
+  const wide = fitWorld(1200, 600, 960, 600);
+  assert.deepEqual(wide, { scale: 1, offsetX: 120, offsetY: 0 });
+  const tall = fitWorld(960, 800, 960, 600);
+  assert.deepEqual(tall, { scale: 1, offsetX: 0, offsetY: 100 });
+});
+
+test("separateLabels keeps overlapping end labels apart inside bounds", () => {
+  assert.deepEqual(separateLabels(20, 90, 18, 10, 150), [20, 90]);
+  const [a, b] = separateLabels(50, 50, 18, 10, 150);
+  assert.ok(b - a >= 18);
+  const [topA, topB] = separateLabels(10, 12, 18, 10, 150);
+  assert.equal(topA, 10);
+  assert.equal(topB, 28);
+  const [botA, botB] = separateLabels(148, 150, 18, 10, 150);
+  assert.equal(botB, 150);
+  assert.equal(botA, 132);
+});
+
+test("evolveTargetStep paces generation steps across minGenMs", () => {
+  assert.equal(evolveTargetStep(0, 600, 90), 0);
+  assert.equal(evolveTargetStep(45, 600, 90), 300);
+  assert.equal(evolveTargetStep(90, 600, 90), 600);
+  assert.equal(evolveTargetStep(120, 600, 90), 600);
 });

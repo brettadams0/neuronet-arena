@@ -2,16 +2,21 @@
 // split divider mapping, aspect-fit transform, label separation and evolve pacing.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { fromSnapshot } from "../src/snapshot.js";
 import {
   MIN_PICK_CSS_PX,
   MIN_PICK_WORLD_PX,
   clampSplit,
+  evaluateParity,
   evolveTargetStep,
   fitWorld,
   nearestAgent,
+  nextPrimaryState,
   pickRadius,
+  resolveSeedInput,
   rovingIndex,
   separateLabels,
   splitPixel,
@@ -105,3 +110,66 @@ test("evolveTargetStep paces generation steps across minGenMs", () => {
   assert.equal(evolveTargetStep(90, 600, 90), 600);
   assert.equal(evolveTargetStep(120, 600, 90), 600);
 });
+
+test("evaluateParity reports identical on real trained snapshot and mismatch when expect is altered", () => {
+  const fields = /** @type {const} */ (["best", "mean", "survivors", "hazard_steps", "champion"]);
+  const snap = JSON.parse(readFileSync(new URL("../data/trained.json", import.meta.url), "utf8"));
+  const sim = fromSnapshot(snap);
+  const got = sim.runGeneration();
+
+  const okCheck = evaluateParity(snap.expect, got, fields, snap.generation, "check");
+  assert.equal(okCheck.allMatch, true);
+  assert.equal(okCheck.badge, "identical");
+  assert.match(okCheck.status, /matches Python identically/i);
+
+  const okReplay = evaluateParity(snap.expect, got, fields, snap.generation, "replay");
+  assert.equal(okReplay.allMatch, true);
+  assert.equal(okReplay.badge, "identical");
+  assert.match(okReplay.status, /matched Python bit for bit/i);
+
+  // Injected mismatch: raise expect.best by 1. Neither check nor replay may report success.
+  const tampered = { ...snap.expect, best: snap.expect.best + 1 };
+  for (const mode of /** @type {const} */ (["check", "replay"])) {
+    const bad = evaluateParity(tampered, got, fields, snap.generation, mode);
+    assert.equal(bad.allMatch, false);
+    assert.equal(bad.badge, "mismatch");
+    assert.deepEqual(bad.mismatches, ["best"]);
+    assert.doesNotMatch(bad.status, /verified|identical|matched/i);
+    assert.match(bad.status, /mismatch/i);
+    assert.match(bad.status, /\bbest\b/);
+    assert.match(bad.summary, /\bbest\b/);
+  }
+});
+
+test("nextPrimaryState preserves evolving across pause and resumes evolving on Play", () => {
+  // Initial load -> Evolve starts evolving burst.
+  const start = nextPrimaryState({ paused: true, evolving: false, generation: 0, stepIndex: 0, historyLength: 0 }, 24);
+  assert.deepEqual(start, { paused: false, evolving: true, action: "evolve" });
+
+  // Pause at generation 6 mid-burst -> evolving stays true.
+  const paused = nextPrimaryState({ paused: false, evolving: true, generation: 6, stepIndex: 396, historyLength: 6 }, 24);
+  assert.deepEqual(paused, { paused: true, evolving: true, action: "pause" });
+
+  // Play from paused gen 6 -> resumes evolving burst, not 1x play.
+  const resumed = nextPrimaryState({ paused: true, evolving: true, generation: 6, stepIndex: 396, historyLength: 6 }, 24);
+  assert.deepEqual(resumed, { paused: false, evolving: true, action: "evolve" });
+
+  // Once targetGen is reached -> Pause/Play stays regular play.
+  const pausedAfter = nextPrimaryState({ paused: false, evolving: false, generation: 24, stepIndex: 120, historyLength: 24 }, 24);
+  assert.deepEqual(pausedAfter, { paused: true, evolving: false, action: "pause" });
+  const resumedAfter = nextPrimaryState({ paused: true, evolving: false, generation: 24, stepIndex: 120, historyLength: 24 }, 24);
+  assert.deepEqual(resumedAfter, { paused: false, evolving: false, action: "play" });
+});
+
+test("resolveSeedInput clamps seed strings and reduced-motion compute stays cancellable without disabling Evolve", () => {
+  assert.equal(resolveSeedInput("7"), 7);
+  assert.equal(resolveSeedInput("-5"), 0);
+  assert.equal(resolveSeedInput("99999999999"), 0xffffffff);
+  assert.equal(resolveSeedInput("abc"), 0);
+
+  const appSrc = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(appSrc, /ui\.evolve\.disabled\s*=\s*true/);
+  assert.match(appSrc, /cancelReducedCompute\(\)/);
+  assert.match(appSrc, /REDUCED_QUERY\.addEventListener\("change"/);
+});
+

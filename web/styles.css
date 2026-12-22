@@ -684,6 +684,19 @@ tbody td {
 
 /* -- No-JS fallback --------------------------------------------------------- */
 
+html.no-js .pond-tags,
+html.no-js .pond-seam,
+html.no-js .pond-seam-hit,
+html.no-js .pond-divider-bar,
+html.no-js .pond-controls,
+html.no-js .notes-gen,
+html.no-js .notes-stats,
+html.no-js .notes-chart,
+html.no-js #inspector,
+html.no-js #same-bits {
+  display: none;
+}
+
 .pond-noscript {
   position: absolute;
   inset: 0;
@@ -1156,6 +1169,19 @@ tbody td {
     height: calc(100svh - var(--ba-bar-h));
     min-height: 600px;
     max-height: 980px;
+  }
+
+  html.no-js .pond-hero {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  html.no-js .pond-canvas-wrap {
+    aspect-ratio: 1200 / 630;
+    height: auto;
   }
 
   .pond-stage {

@@ -184,3 +184,86 @@ export function evolveTargetStep(elapsedMs, totalSteps, minGenMs) {
   if (elapsedMs <= 0) return 0;
   return Math.max(1, Math.min(totalSteps, Math.ceil((elapsedMs / minGenMs) * totalSteps)));
 }
+
+/**
+ * Clamp raw seed text from the seed input into an unsigned 32-bit integer.
+ * @param {string | number} raw
+ * @returns {number}
+ */
+export function resolveSeedInput(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(0xffffffff, Math.floor(n)));
+}
+
+/**
+ * Compare browser-computed generation stats against Python's expected stats.
+ * Returns the badge verdict, summary copy, and status text so UI messages
+ * always reflect the actual comparison result.
+ * @param {Readonly<Record<string, number>>} expect
+ * @param {Readonly<Record<string, number>>} got
+ * @param {readonly string[]} fields
+ * @param {number} generation
+ * @param {"check" | "replay"} [mode]
+ * @returns {{
+ *   allMatch: boolean,
+ *   mismatches: string[],
+ *   badge: "identical" | "mismatch",
+ *   summary: string,
+ *   status: string,
+ * }}
+ */
+export function evaluateParity(expect, got, fields, generation, mode = "check") {
+  /** @type {string[]} */
+  const mismatches = [];
+  for (const field of fields) {
+    if (got[field] !== expect[field]) mismatches.push(field.replace("_", " "));
+  }
+  const allMatch = mismatches.length === 0;
+  if (allMatch) {
+    return {
+      allMatch: true,
+      mismatches,
+      badge: "identical",
+      summary: `Generation ${generation}, replayed in this browser from Python's snapshot, matched every metric bit for bit.`,
+      status:
+        mode === "replay"
+          ? `Generation ${generation} matched Python bit for bit while replaying.`
+          : `Verified generation ${generation}: every value matches Python identically.`,
+    };
+  }
+  const list = mismatches.join(", ");
+  return {
+    allMatch: false,
+    mismatches,
+    badge: "mismatch",
+    summary: `Generation ${generation} differed from Python's recorded snapshot on: ${list}.`,
+    status: `Mismatch on generation ${generation}: browser differed from Python on ${list}.`,
+  };
+}
+
+/**
+ * Compute the next playback state when the primary Evolve/Pause/Play button
+ * is activated. Pausing during an Evolve burst preserves `evolving` so Play
+ * resumes evolving through `targetGen` instead of dropping to 1x.
+ * @param {{ paused: boolean, evolving: boolean, generation: number, stepIndex: number, historyLength: number }} s
+ * @param {number} targetGen
+ * @returns {{ paused: boolean, evolving: boolean, action: "pause" | "evolve" | "play" }}
+ */
+export function nextPrimaryState(s, targetGen) {
+  if (!s.paused) {
+    return {
+      paused: true,
+      evolving: s.evolving && s.generation < targetGen,
+      action: "pause",
+    };
+  }
+  if (s.evolving && s.generation < targetGen) {
+    return { paused: false, evolving: true, action: "evolve" };
+  }
+  if (s.generation < targetGen && s.historyLength === 0 && s.stepIndex === 0) {
+    return { paused: false, evolving: true, action: "evolve" };
+  }
+  return { paused: false, evolving: false, action: "play" };
+}
+

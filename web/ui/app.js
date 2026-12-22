@@ -13,13 +13,18 @@ import { BrainView } from "./brain-view.js";
 import { SplitChart } from "./chart.js";
 import {
   clampSplit,
+  evaluateParity,
   evolveTargetStep,
   nearestAgent,
+  nextPrimaryState,
   pickRadius,
+  resolveSeedInput,
   rovingIndex,
   undoTarget,
 } from "./logic.js";
 import { SplitView } from "./split-view.js";
+
+document.documentElement.classList.remove("no-js");
 
 /** @typedef {import("../src/simulation.js").GenerationStats} GenerationStats */
 /** @typedef {import("../src/snapshot.js").Snapshot} Snapshot */
@@ -119,6 +124,8 @@ const state = {
   evolving: false,
   evolveGenStart: 0,
   reducedComputing: false,
+  reducedTimer: 0,
+  computeToken: 0,
   /** @type {number | null} locked agent index in both worlds, or null for leader */
   focus: null,
   /** @type {"on" | "off"} which world's brain and senses are shown in Section 2 */
@@ -176,11 +183,11 @@ function isReducedMotion() {
 function updatePrimaryButton() {
   if (state.reducedComputing) {
     ui.evolve.textContent = "Computing…";
-    ui.evolve.disabled = true;
+    ui.evolve.setAttribute("aria-busy", "true");
     ui.evolve.setAttribute("aria-pressed", "false");
     return;
   }
-  ui.evolve.disabled = false;
+  ui.evolve.removeAttribute("aria-busy");
   if (!state.paused) {
     ui.evolve.textContent = "Pause";
     ui.evolve.setAttribute("aria-pressed", "true");
@@ -379,8 +386,25 @@ function stopPondLoop() {
   }
 }
 
+function cancelReducedCompute() {
+  if (state.reducedTimer) {
+    clearTimeout(state.reducedTimer);
+    state.reducedTimer = 0;
+  }
+  state.computeToken += 1;
+  state.reducedComputing = false;
+}
+
 function schedulePondLoop() {
-  if (state.pondRaf || state.paused || !state.pondVisible || document.hidden || isReducedMotion()) return;
+  if (isReducedMotion()) {
+    if (!state.paused) {
+      state.paused = true;
+      stopPondLoop();
+      updatePrimaryButton();
+    }
+    return;
+  }
+  if (state.pondRaf || state.paused || !state.pondVisible || document.hidden) return;
   state.pondRaf = requestAnimationFrame(pondFrame);
 }
 
@@ -441,6 +465,7 @@ function pondFrame(now) {
  */
 function runReducedEvolve() {
   if (state.reducedComputing) return;
+  const token = ++state.computeToken;
   state.reducedComputing = true;
   state.paused = true;
   state.evolving = false;
@@ -448,6 +473,8 @@ function runReducedEvolve() {
   updatePrimaryButton();
 
   const slice = () => {
+    state.reducedTimer = 0;
+    if (token !== state.computeToken) return;
     const t0 = performance.now();
     while (performance.now() - t0 < SIM_BUDGET_MS) {
       if (state.simOn.generation < EVOLVE_TARGET_GEN) {
@@ -467,9 +494,19 @@ function runReducedEvolve() {
         return;
       }
     }
-    window.setTimeout(slice, 0);
+    state.reducedTimer = window.setTimeout(slice, 0);
   };
-  window.setTimeout(slice, 0);
+  state.reducedTimer = window.setTimeout(slice, 0);
+}
+
+/** Sync an uncommitted seed edit before starting a run from generation 0. */
+function syncPendingSeed() {
+  const raw = ui.seed.value.trim();
+  if (!raw) return;
+  const next = resolveSeedInput(raw);
+  if (String(next) !== state.seedText) {
+    restartRun(ui.seed, () => `Seed ${next}`);
+  }
 }
 
 /** @param {boolean} paused */
@@ -477,14 +514,17 @@ function setPaused(paused) {
   if (state.reducedComputing) return;
   state.paused = paused;
   if (paused) {
-    state.evolving = false;
+    // Keep `state.evolving` intact so Play resumes an in-progress Evolve burst.
     stopPondLoop();
   } else if (isReducedMotion()) {
-    // Under reduced motion, never start an autonomous loop: advance a snapshot step.
     state.paused = true;
     finishGeneration();
     return;
   } else {
+    if (state.evolving && state.simOn.generation < EVOLVE_TARGET_GEN) {
+      const doneFraction = Math.max(state.simOn.stepIndex, state.simOff.stepIndex) / state.simOn.cfg.steps;
+      state.evolveGenStart = performance.now() - doneFraction * MIN_GEN_MS;
+    }
     schedulePondLoop();
   }
   updatePrimaryButton();
@@ -492,20 +532,28 @@ function setPaused(paused) {
 
 function triggerPrimaryAction() {
   if (state.reducedComputing) return;
-  if (!state.paused) {
+  if (state.paused) syncPendingSeed();
+  const next = nextPrimaryState(
+    {
+      paused: state.paused,
+      evolving: state.evolving,
+      generation: state.simOn.generation,
+      stepIndex: Math.max(state.simOn.stepIndex, state.simOff.stepIndex),
+      historyLength: state.history.length,
+    },
+    EVOLVE_TARGET_GEN,
+  );
+  state.evolving = next.evolving;
+  if (next.action === "pause") {
     setPaused(true);
     return;
   }
-  if (state.simOn.generation < EVOLVE_TARGET_GEN && state.history.length === 0 && state.simOn.stepIndex === 0) {
+  if (next.action === "evolve") {
     if (isReducedMotion()) {
       runReducedEvolve();
       return;
     }
-    state.evolving = true;
-    state.evolveGenStart = performance.now();
-    state.paused = false;
-    updatePrimaryButton();
-    schedulePondLoop();
+    setPaused(false);
     return;
   }
   if (isReducedMotion()) {
@@ -644,6 +692,7 @@ function captureRun() {
 
 /** @param {RunSnapshot} snap */
 function restoreRun(snap) {
+  cancelReducedCompute();
   stopPondLoop();
   state.simOn = snap.simOn;
   state.simOff = snap.simOff;
@@ -696,14 +745,15 @@ function endUndo(message) {
  * @param {HTMLElement} trigger
  * @param {() => string} describe
  */
-function restartRun(trigger, describe) {
-  if (state.reducedComputing) return;
+function restartRun(trigger, describe, preserveRawInput = false) {
+  const wasComputing = state.reducedComputing;
+  cancelReducedCompute();
   const before = captureRun();
-  const completed = before.history.length;
+  const completed = wasComputing ? 0 : before.history.length;
 
   stopPondLoop();
-  const seed = Math.max(0, Math.min(0xffffffff, Math.floor(Number(ui.seed.value) || 0)));
-  ui.seed.value = String(seed);
+  const seed = resolveSeedInput(ui.seed.value);
+  if (!preserveRawInput) ui.seed.value = String(seed);
   state.seed = seed;
   state.seedText = String(seed);
   const pair = makePair(seed);
@@ -729,7 +779,17 @@ function restartRun(trigger, describe) {
 }
 
 ui.restart.addEventListener("click", () => restartRun(ui.restart, () => "Restarted"));
-ui.seed.addEventListener("change", () => restartRun(ui.seed, () => `Seed ${ui.seed.value}`));
+ui.seed.addEventListener("input", () => {
+  if (!state.reducedComputing) return;
+  const raw = ui.seed.value.trim();
+  if (!raw) {
+    cancelReducedCompute();
+    updatePrimaryButton();
+    return;
+  }
+  restartRun(ui.seed, () => `Seed ${resolveSeedInput(raw)}`, true);
+});
+ui.seed.addEventListener("change", () => restartRun(ui.seed, () => `Seed ${resolveSeedInput(ui.seed.value)}`));
 ui.undoButton.addEventListener("click", () => {
   if (!undoSnap) return;
   const snap = undoSnap;
@@ -789,12 +849,7 @@ document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, textarea, select")) return;
   if (event.key === " " && !target.closest(OWNS_SPACE)) {
     event.preventDefault();
-    if (!state.paused) setPaused(true);
-    else if (state.simOn.generation === 0 && state.simOn.stepIndex === 0 && state.history.length === 0) {
-      triggerPrimaryAction();
-    } else {
-      setPaused(false);
-    }
+    triggerPrimaryAction();
   } else if (event.key === "n" || event.key === "N") {
     finishGeneration();
   }
@@ -832,13 +887,16 @@ function drawTrained() {
   ui.trainedHud.textContent = `gen ${sim.generation} · step ${sim.stepIndex} / ${sim.cfg.steps}`;
 }
 
-function renderParityTable() {
+/**
+ * @param {"check" | "replay"} [mode]
+ * @returns {ReturnType<typeof evaluateParity> | null}
+ */
+function renderParityTable(mode = "check") {
   const snap = trained.snapshot;
-  if (!snap || !snap.expect) return;
+  if (!snap || !snap.expect) return null;
   const expect = snap.expect;
   const got = trained.verified;
   ui.parityRows.replaceChildren();
-  let allMatch = true;
 
   for (const field of PARITY_FIELDS) {
     const tr = document.createElement("tr");
@@ -850,7 +908,6 @@ function renderParityTable() {
     const js = document.createElement("td");
     if (got) {
       const ok = got[field] === expect[field];
-      allMatch &&= ok;
       js.textContent = String(got[field]);
       js.className = ok ? "match" : "miss";
     } else {
@@ -864,18 +921,18 @@ function renderParityTable() {
   if (trained.verifying) {
     ui.parityBadge.className = "badge";
     ui.parityBadge.textContent = "running";
-  } else if (!got) {
+    return null;
+  }
+  if (!got) {
     ui.parityBadge.className = "badge";
     ui.parityBadge.textContent = "ready";
-  } else if (allMatch) {
-    ui.parityBadge.className = "badge ok";
-    ui.parityBadge.textContent = "identical";
-    ui.parityText.textContent =
-      `Generation ${snap.generation}, replayed in this browser from Python's snapshot, matched every metric bit for bit.`;
-  } else {
-    ui.parityBadge.className = "badge bad";
-    ui.parityBadge.textContent = "mismatch";
+    return null;
   }
+  const verdict = evaluateParity(expect, got, PARITY_FIELDS, snap.generation, mode);
+  ui.parityBadge.className = verdict.allMatch ? "badge ok" : "badge bad";
+  ui.parityBadge.textContent = verdict.badge;
+  ui.parityText.textContent = verdict.summary;
+  return verdict;
 }
 
 function stopTrainedLoop() {
@@ -886,7 +943,16 @@ function stopTrainedLoop() {
 }
 
 function scheduleTrainedLoop() {
-  if (trained.raf || !trained.playing || !trained.visible || document.hidden || isReducedMotion()) return;
+  if (isReducedMotion()) {
+    if (trained.playing) {
+      trained.playing = false;
+      stopTrainedLoop();
+      ui.trainedPlay.textContent = "Replay trained population";
+      ui.trainedPlay.setAttribute("aria-pressed", "false");
+    }
+    return;
+  }
+  if (trained.raf || !trained.playing || !trained.visible || document.hidden) return;
   trained.raf = requestAnimationFrame(trainedFrame);
 }
 
@@ -898,8 +964,8 @@ function trainedFrame() {
     const stats = sim.endGeneration();
     if (trained.snapshot && stats.generation === trained.snapshot.generation && !trained.verified) {
       trained.verified = stats;
-      renderParityTable();
-      ui.trainedStatus.textContent = `Generation ${stats.generation} verified while replaying.`;
+      const verdict = renderParityTable("replay");
+      if (verdict) ui.trainedStatus.textContent = verdict.status;
     }
     sim.beginGeneration();
   } else {
@@ -913,9 +979,9 @@ function runParityVerification() {
   const snap = trained.snapshot;
   if (!snap || trained.verifying) return;
   trained.verifying = true;
-  ui.parityRun.disabled = true;
-  ui.trainedStatus.textContent = "Replaying generation 200…";
-  renderParityTable();
+  ui.parityRun.setAttribute("aria-busy", "true");
+  ui.trainedStatus.textContent = `Replaying generation ${snap.generation}…`;
+  renderParityTable("check");
 
   const verifier = fromSnapshot(snap);
   verifier.beginGeneration();
@@ -931,10 +997,9 @@ function runParityVerification() {
     }
     trained.verified = verifier.endGeneration();
     trained.verifying = false;
-    ui.parityRun.disabled = false;
-    renderParityTable();
-    ui.trainedStatus.textContent =
-      `Verified generation ${trained.verified.generation}: every value matches Python identically.`;
+    ui.parityRun.removeAttribute("aria-busy");
+    const verdict = renderParityTable("check");
+    if (verdict) ui.trainedStatus.textContent = verdict.status;
   };
   window.setTimeout(chunk, 0);
 }
@@ -950,7 +1015,8 @@ ui.trainedPlay.addEventListener("click", () => {
         const stats = sim.endGeneration();
         if (trained.snapshot && stats.generation === trained.snapshot.generation && !trained.verified) {
           trained.verified = stats;
-          renderParityTable();
+          const verdict = renderParityTable("replay");
+          if (verdict) ui.trainedStatus.textContent = verdict.status;
         }
         sim.beginGeneration();
         break;
@@ -967,7 +1033,24 @@ ui.trainedPlay.addEventListener("click", () => {
   else stopTrainedLoop();
 });
 
-// -- visibility & viewport observers (stop all loops off screen or hidden) ----
+// -- visibility, reduced-motion & viewport observers --------------------------
+
+function onReducedMotionChange() {
+  if (!isReducedMotion()) return;
+  if (!state.paused) {
+    state.paused = true;
+    stopPondLoop();
+    updatePrimaryButton();
+  }
+  if (trained.playing) {
+    trained.playing = false;
+    stopTrainedLoop();
+    ui.trainedPlay.textContent = "Replay trained population";
+    ui.trainedPlay.setAttribute("aria-pressed", "false");
+  }
+}
+
+REDUCED_QUERY.addEventListener("change", onReducedMotionChange);
 
 new IntersectionObserver((entries) => {
   state.pondVisible = entries[0].isIntersecting;

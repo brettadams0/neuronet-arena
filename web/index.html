@@ -4,201 +4,307 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>neuronet-arena · live demo | Brett Adams</title>
-<meta name="description" content="Forty agents, each steered by a 112-weight neural network, evolving to forage in your browser. The engine is bit-for-bit identical to the Python one it was ported from.">
-<meta name="theme-color" content="#0b0f14">
-<meta property="og:title" content="neuronet-arena · live demo | Brett Adams">
-<meta property="og:description" content="Neural networks and a genetic algorithm written from scratch, evolving live in the browser — bit-for-bit identical to the Python engine.">
+<title>neuronet-arena · Does it evolve? | Brett Adams</title>
+<meta name="description" content="Two copies of one pond, identical at generation 0; only one is allowed to evolve. Drag the divider to compare selection on and off, running bit-for-bit identically to Python.">
+<meta name="theme-color" content="#04161A">
+<meta property="og:title" content="neuronet-arena · Does it evolve? | Brett Adams">
+<meta property="og:description" content="Two copies of one pond from the same seed: selection on to the left, selection off to the right. Bit-for-bit identical to the Python engine.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://brettadams.ca/neuronet-arena/">
 <meta property="og:image" content="https://brettadams.ca/neuronet-arena/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Cpath d='M23 16 10 9v14z' fill='%23ffb454'/%3E%3Ccircle cx='25' cy='9' r='3' fill='%234fd6c4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2304161A'/%3E%3Cpath d='M22 16 9 9v14z' fill='%23E9F2EC'/%3E%3Ccircle cx='25' cy='9' r='3.2' fill='%23C8F169'/%3E%3C/svg%3E">
 <link rel="canonical" href="https://brettadams.ca/neuronet-arena/">
-<link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css">
-<script type="module" src="ui/app.js"></script>
-<script type="module" src="ui/compare.js"></script>
+<link rel="preload" href="./fonts/newsreader-72-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/ibm-plex-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./spine.css">
+<script src="./spine.js"></script>
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./ui/app.js"></script>
 </head>
-<body>
+<body data-ba-world="neuronet-arena">
 
-<a class="skip-link" href="#main">Skip to content</a>
-<header class="demo-shell">
-  <div class="wrap demo-shell-inner">
-    <p class="demo-crumb">
-      <a class="demo-back" href="https://brettadams.ca/#projects"><span aria-hidden="true">←&nbsp;</span>Brett Adams</a>
-      <span class="demo-sep" aria-hidden="true">/</span>
-      <span class="demo-name">neuronet-arena</span>
-    </p>
-    <nav class="demo-links" aria-label="Project">
-      <a href="https://github.com/brettadams0/neuronet-arena">Source</a>
-      <a class="demo-resume" href="https://brettadams.ca/assets/resume/Resume_BrettAdams.pdf">Résumé</a>
-    </nav>
+<a class="ba-skip" href="#main">Skip to content</a>
+<nav class="ba-bar" aria-label="Brett Adams">
+  <a class="ba-home" href="/#neuronet-arena"><span aria-hidden="true">←</span> Brett Adams</a>
+  <span class="ba-here">neuronet-arena</span>
+  <div class="ba-links">
+    <a href="/projects/neuronet-arena/">Case study</a>
+    <a href="https://github.com/brettadams0/neuronet-arena">Source</a>
   </div>
-</header>
+  <details class="ba-more">
+    <summary>Links</summary>
+    <div>
+      <a href="/projects/neuronet-arena/">Case study</a>
+      <a href="https://github.com/brettadams0/neuronet-arena">Source</a>
+    </div>
+  </details>
+</nav>
 
-<main id="main" class="wrap" tabindex="-1">
-  <section class="intro">
-    <h1><span class="prefix" aria-hidden="true">&gt; </span>neuronet-arena</h1>
-    <p class="lede">Forty agents, each steered by its own 112-weight neural network, compete for food in a shared arena. The ones that eat the most pass their genes on. Nothing here is a library: the network, the genetic algorithm and the random number generator are written from scratch — first in Python, then ported to the JavaScript running on this page, which reproduces the Python engine <em>bit for bit</em>.</p>
-  </section>
+<main id="main" tabindex="-1">
+  <section class="pond-hero" aria-label="Split pond simulation">
+    <div class="pond-stage" id="pond-stage" data-ba-stage>
+      <header class="pond-head">
+        <h1>Does it evolve?</h1>
+        <p class="pond-lede">Same seed, same world. Selection is on to the left and off to the right.</p>
+      </header>
 
-  <div class="layout">
-    <section class="stage" aria-label="Simulation">
-      <div class="arena-frame" id="arena-frame">
-        <canvas id="arena" width="960" height="600" aria-label="The arena: agents, food and hazards. Click an agent to inspect its network."></canvas>
-        <div class="hud" aria-live="off">
-          <span><b id="hud-gen">Generation 0</b></span>
-          <span id="hud-step">step 0 / 600</span>
-          <span id="hud-alive">40 alive</span>
-          <span id="hud-focus" class="hud-focus"></span>
+      <div class="pond-canvas-wrap" id="pond-wrap">
+        <canvas id="pond" width="960" height="600" aria-label="Split pond: selection on to the left, selection off to the right. Click an agent to follow it in both worlds."></canvas>
+        <div class="pond-tags" aria-hidden="true">
+          <span class="pond-tag tag-on" id="tag-on">Selection on</span>
+          <span class="pond-tag tag-off" id="tag-off">Selection off</span>
         </div>
-        <p id="arena-loading" class="arena-loading" role="status" hidden>Loading the Python-trained population…</p>
-        <ul class="key" aria-label="Legend">
-          <li><i class="k-food"></i>food</li>
-          <li><i class="k-hazard"></i>hazard</li>
-          <li><i class="k-agent"></i>agent</li>
-          <li><i class="k-leader"></i>leader</li>
-        </ul>
+        <div class="pond-seam" id="pond-seam" aria-hidden="true">
+          <span class="pond-handle"></span>
+        </div>
+        <div class="pond-seam-hit" id="pond-seam-hit" aria-hidden="true"></div>
+        <noscript class="pond-noscript">
+          <figure class="still-figure">
+            <img src="./og.png" width="1200" height="630" alt="Split pond at generation 24, step 300 with seed 1. Selection on to the left shows agents actively foraging toward lime food; selection off to the right shows sparser wandering agents.">
+            <figcaption>Committed frame: generation 24, step 300 (seed 1). Selection on (left) reached 11.50 mean food at generation 23; selection off (right) reached 1.60.</figcaption>
+          </figure>
+        </noscript>
       </div>
 
-      <div class="controls">
-        <div class="group" role="group" aria-label="Playback">
-          <button id="play" class="btn btn-primary" type="button" aria-keyshortcuts="Space">Pause</button>
-          <div class="seg" role="radiogroup" aria-label="Speed">
-            <button type="button" role="radio" data-speed="1" aria-checked="true">1×</button>
-            <button type="button" role="radio" data-speed="4" aria-checked="false">4×</button>
-            <button type="button" role="radio" data-speed="16" aria-checked="false">16×</button>
-            <button type="button" role="radio" data-speed="max" aria-checked="false" title="As fast as your machine allows">Max</button>
+      <div class="pond-divider-bar" id="pond-divider-bar">
+        <input id="divider" class="pond-divider" type="range" min="0" max="100" step="1" value="50" aria-label="Share of view with selection on" aria-valuetext="50% selection on, 50% selection off">
+      </div>
+    </div>
+
+    <aside class="pond-notes" aria-label="Generation readout and fitness chart">
+      <div class="notes-gen">
+        <div class="notes-gen-head">
+          <span class="notes-label">Generation</span>
+          <span id="pond-step" class="notes-step">step 0 / 600</span>
+        </div>
+        <p id="pond-gen" class="notes-gen-num">0</p>
+      </div>
+
+      <dl class="notes-stats">
+        <div class="stat-on">
+          <dt>Selection on</dt>
+          <dd id="stat-on-mean">–</dd>
+          <dd id="stat-on-alive" class="stat-sub">40 alive</dd>
+        </div>
+        <div class="stat-off">
+          <dt>Selection off</dt>
+          <dd id="stat-off-mean">–</dd>
+          <dd id="stat-off-alive" class="stat-sub">40 alive</dd>
+        </div>
+      </dl>
+
+      <div class="notes-chart">
+        <p id="chart-takeaway" class="chart-takeaway">Press Evolve to run both ponds through generation 23 from seed 1.</p>
+        <div id="chart" class="chart-box"></div>
+        <details class="values-drawer">
+          <summary>Show values</summary>
+          <div class="table-scroll">
+            <table id="history-table">
+              <thead>
+                <tr>
+                  <th scope="col">Gen</th>
+                  <th scope="col">Selection on</th>
+                  <th scope="col">Selection off</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
           </div>
-          <button id="skip" class="btn" type="button" aria-keyshortcuts="N">Next generation</button>
-        </div>
-        <div class="group" role="group" aria-label="Population">
-          <div class="seg" role="radiogroup" aria-label="Starting population">
-            <button type="button" role="radio" data-source="trained" aria-checked="true">Trained in Python</button>
-            <button type="button" role="radio" data-source="scratch" aria-checked="false">From scratch</button>
-          </div>
-          <label class="seed">seed <input id="seed" type="number" min="0" max="4294967295" value="1" inputmode="numeric"></label>
-          <button id="restart" class="btn" type="button">Restart</button>
-        </div>
-      </div>
-      <div class="hint-row" id="hint-row">
-        <p class="hint">Click an agent to inspect it, or empty space to follow the leader. <kbd>Space</kbd> pauses, <kbd>N</kbd> finishes the generation.</p>
-        <div id="undo" class="undo" role="status"><span id="undo-text"></span> <button id="undo-button" class="btn-link" type="button" hidden>Undo</button></div>
-      </div>
-    </section>
-
-    <aside class="side">
-      <section class="card" aria-labelledby="progress-title">
-        <div class="card-head">
-          <h2 id="progress-title">Food eaten per agent</h2>
-          <ul class="legend">
-            <li><i class="line s1"></i>population mean</li>
-            <li><i class="line s2"></i>best agent</li>
-          </ul>
-        </div>
-        <div id="chart" class="chart"></div>
-        <dl class="tiles">
-          <div><dt>Generations</dt><dd id="tile-gens">0</dd></div>
-          <div><dt>Mean, last gen</dt><dd id="tile-mean">–</dd></div>
-          <div><dt>Best, last gen</dt><dd id="tile-best">–</dd></div>
-        </dl>
-        <details class="table-view">
-          <summary>Data table</summary>
-          <div class="table-scroll"><table id="history-table"><thead><tr><th>Gen</th><th>Mean</th><th>Best</th><th>Survivors</th></tr></thead><tbody></tbody></table></div>
         </details>
-      </section>
+      </div>
 
-      <section class="card" aria-labelledby="inspect-title">
-        <div class="card-head">
-          <h2 id="inspect-title">Leader</h2>
-          <span id="inspect-meta" class="meta"></span>
+      <noscript class="results-noscript">
+        <div class="noscript-results">
+          <p class="noscript-note">JavaScript is off. The live split pond requires JavaScript; below are the controlled experiment results from the Python and JS engines (8 seeds × 150 generations).</p>
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col">Selection on</th>
+                <th scope="col">Selection off</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Food per agent, gen 0</th><td>1.07</td><td>1.07</td></tr>
+              <tr><th scope="row">Food per agent, last 10 gens</th><td>13.39</td><td>0.98</td></tr>
+              <tr><th scope="row">Range across 8 seeds</th><td>12.75–13.76</td><td>0.60–1.49</td></tr>
+              <tr><th scope="row">Survivors of 40 (last 10)</th><td>33.0</td><td>13.4</td></tr>
+              <tr><th scope="row">Hazard steps per food</th><td>0.52</td><td>3.56</td></tr>
+            </tbody>
+          </table>
         </div>
-        <canvas id="brain" width="360" height="260" aria-label="The selected agent's network: inputs on the left, ten hidden neurons, steer and throttle on the right. Edges glow with the signal they carry."></canvas>
-        <div class="vitals">
-          <div class="energy"><span>energy</span><div class="bar"><i id="energy-bar"></i></div><b id="energy-val">60</b></div>
-          <p id="readout" class="readout"></p>
-        </div>
-      </section>
-
-      <section class="card parity" id="parity" aria-labelledby="parity-title" aria-live="polite">
-        <div class="card-head"><h2 id="parity-title">Cross-engine check</h2><span id="parity-badge" class="badge">running</span></div>
-        <p id="parity-text">This population was trained for 200 generations by the Python engine, which also recorded what the next generation scores. Your browser is replaying that generation now.</p>
-        <table class="parity-table">
-          <thead><tr><td></td><th scope="col">Python</th><th scope="col">This browser</th></tr></thead>
-          <tbody id="parity-rows"></tbody>
-        </table>
-      </section>
+      </noscript>
     </aside>
 
-    <section class="explain" aria-label="How it works">
-      <div>
-        <h2>Sense</h2>
-        <p>Each agent sees the nearest food and the nearest hazard within 140 px — how close, how far ahead, how far to the right — plus how near the wall in front is and how much energy it has left. Eight numbers, all relative to its own heading.</p>
+    <div class="pond-controls" role="region" aria-label="Simulation controls">
+      <div class="ctrl-group">
+        <button id="evolve" class="btn btn-primary" type="button" aria-keyshortcuts="Space">Evolve</button>
+        <div class="seg" role="radiogroup" aria-label="Speed">
+          <button type="button" role="radio" data-speed="1" aria-checked="true">1×</button>
+          <button type="button" role="radio" data-speed="4" aria-checked="false">4×</button>
+          <button type="button" role="radio" data-speed="16" aria-checked="false">16×</button>
+          <button type="button" role="radio" data-speed="max" aria-checked="false" title="As fast as your machine allows">Max</button>
+        </div>
+        <button id="skip" class="btn" type="button" aria-keyshortcuts="N">Next gen</button>
       </div>
-      <div>
-        <h2>Think</h2>
-        <p>A network of 8 inputs, 10 hidden neurons and 2 outputs turns those into a steering angle and a throttle. Moving costs energy, food restores it, hazards drain it, and an agent at zero is out for the rest of the generation.</p>
-      </div>
-      <div>
-        <h2>Evolve</h2>
-        <p>After 600 steps the two best genomes are copied unchanged; the rest are bred from tournament winners by uniform crossover and small, roughly Gaussian mutations. In the controlled experiment, the same starting populations with selection switched off stay at about one food per agent.</p>
-      </div>
-      <div>
-        <h2>Same bits</h2>
-        <p>The two engines share a hand-written PRNG, use softsign instead of <code>tanh</code> and turn by Cayley rotation instead of <code>cos</code>/<code>sin</code>, because IEEE 754 defines arithmetic exactly but not transcendental functions. CI replays a golden trace through both and compares every float.</p>
-      </div>
-    </section>
-  </div>
 
-  <section class="compare card" id="compare" aria-labelledby="compare-title">
-    <div class="card-head">
-      <h2 id="compare-title">Selection on vs off</h2>
-      <span class="meta">same seed, same world; only selection differs</span>
-    </div>
-    <p class="compare-lede">Left, the best agents breed, as above. Right, parents are drawn at random and nothing is kept, so fitness is computed but never used. This is the README's controlled experiment, running live; both engines agree on it bit for bit. Its 13.7× is food per agent over the last 10 of 150 generations, across 8 seeds; with selection on, the median passes ten food per agent at generation 23, so the gap takes a while to open.</p>
-    <div class="compare-grid">
-      <figure>
-        <canvas id="cmp-on" width="480" height="300" aria-label="Arena with selection on"></canvas>
-        <figcaption>Selection on · <span id="cmp-on-stats">not started</span></figcaption>
-      </figure>
-      <figure>
-        <canvas id="cmp-off" width="480" height="300" aria-label="Arena with selection off"></canvas>
-        <figcaption>Selection off · <span id="cmp-off-stats">not started</span></figcaption>
-      </figure>
-    </div>
-    <div class="cmp-chart-head">
-      <span class="meta">Mean food per agent, by generation</span>
-      <ul class="legend">
-        <li><i class="line cmp-on"></i>selection on</li>
-        <li><i class="line cmp-off"></i>selection off</li>
-      </ul>
-    </div>
-    <div class="cmp-chart" id="cmp-chart-box">
-      <svg id="cmp-chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Mean food per agent, by generation: selection on in amber, off in grey"></svg>
-      <span class="cmp-y" id="cmp-y-max"></span>
-      <span class="cmp-y cmp-y0" id="cmp-y0" hidden>0</span>
-      <span class="cmp-x" id="cmp-x"></span>
-      <span class="cmp-empty" id="cmp-empty">The lines start once both runs finish a generation.</span>
-    </div>
-    <div class="compare-controls">
-      <button id="cmp-run" class="btn btn-primary" type="button">Run side by side</button>
-      <p id="cmp-status" class="cmp-status" role="status"></p>
+      <div class="ctrl-group ctrl-right">
+        <label class="seed-field">
+          <span>Seed</span>
+          <input id="seed" type="number" min="0" max="4294967295" value="1" inputmode="numeric">
+        </label>
+        <button id="restart" class="btn" type="button">Restart</button>
+        <div id="undo" class="undo" role="status" aria-live="polite">
+          <span id="undo-text"></span>
+          <button id="undo-button" class="btn-link" type="button" hidden>Undo</button>
+        </div>
+      </div>
     </div>
   </section>
 
+  <section class="world-section" id="inspector" aria-labelledby="inspector-title">
+    <div class="section-inner">
+      <div class="section-head">
+        <div>
+          <h2 id="inspector-title">One agent</h2>
+          <p id="inspect-who" class="section-meta">Following leader in both worlds. Click any agent in the pond to lock onto its index.</p>
+        </div>
+        <div class="inspect-actions">
+          <div class="seg" role="radiogroup" aria-label="Inspect world">
+            <button type="button" role="radio" data-side="on" aria-checked="true">Selection on</button>
+            <button type="button" role="radio" data-side="off" aria-checked="false">Selection off</button>
+          </div>
+          <button id="follow-leader" class="btn" type="button" hidden>Follow leader</button>
+        </div>
+      </div>
+
+      <div class="agent-grid">
+        <div class="panel brain-panel">
+          <div class="panel-head">
+            <span id="brain-title" class="panel-title">Network · 8 → 10 → 2</span>
+            <span id="brain-meta" class="panel-meta">112 weights</span>
+          </div>
+          <canvas id="brain" width="560" height="340" aria-label="Selected agent's neural network: eight sensory inputs on the left, ten hidden neurons, steer and throttle on the right."></canvas>
+        </div>
+
+        <div class="panel sense-panel">
+          <div class="panel-head">
+            <span class="panel-title">What it senses</span>
+            <span id="sense-status" class="panel-meta">alive</span>
+          </div>
+
+          <dl class="agent-pair">
+            <div class="pair-on">
+              <dt>Selection on</dt>
+              <dd id="pair-on-val">0 food · 60 energy</dd>
+            </div>
+            <div class="pair-off">
+              <dt>Selection off</dt>
+              <dd id="pair-off-val">0 food · 60 energy</dd>
+            </div>
+          </dl>
+
+          <dl class="sense-list" id="sense-list"></dl>
+
+          <div class="energy-row">
+            <span>Energy</span>
+            <div class="energy-track"><span id="energy-bar" class="energy-fill"></span></div>
+            <strong id="energy-val">60</strong>
+          </div>
+          <p id="readout" class="agent-readout"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="world-section" id="same-bits" aria-labelledby="same-bits-title">
+    <div class="section-inner">
+      <div class="section-head">
+        <div>
+          <h2 id="same-bits-title">Same bits</h2>
+          <p id="parity-text" class="section-meta">Python trained this population for 200 generations and recorded generation 200. Replay it in this browser to compare every metric bit for bit.</p>
+        </div>
+        <span id="parity-badge" class="badge">ready</span>
+      </div>
+
+      <div class="parity-grid">
+        <div class="panel parity-panel">
+          <table class="parity-table">
+            <thead>
+              <tr>
+                <th scope="col">Metric (gen 200)</th>
+                <th scope="col">Python</th>
+                <th scope="col">This browser</th>
+              </tr>
+            </thead>
+            <tbody id="parity-rows">
+              <tr><th scope="row">best</th><td>34</td><td class="pending">–</td></tr>
+              <tr><th scope="row">mean</th><td>13.3</td><td class="pending">–</td></tr>
+              <tr><th scope="row">survivors</th><td>37</td><td class="pending">–</td></tr>
+              <tr><th scope="row">hazard steps</th><td>148</td><td class="pending">–</td></tr>
+              <tr><th scope="row">champion</th><td>25</td><td class="pending">–</td></tr>
+            </tbody>
+          </table>
+
+          <div class="parity-actions">
+            <button id="parity-run" class="btn btn-primary" type="button">Verify generation 200</button>
+            <button id="trained-play" class="btn" type="button">Replay trained population</button>
+          </div>
+          <p id="trained-status" class="trained-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="panel trained-panel">
+          <div class="panel-head">
+            <span class="panel-title">Trained population (gen 200+)</span>
+            <span id="trained-hud" class="panel-meta">gen 200 · step 0 / 600</span>
+          </div>
+          <div class="trained-canvas-wrap">
+            <canvas id="trained-arena" width="960" height="600" aria-label="Python-trained population replayed in this browser."></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="world-section" id="how-it-works" aria-labelledby="how-title">
+    <div class="section-inner">
+      <div class="prose-col">
+        <h2 id="how-title">How it works</h2>
+        <div class="prose-item">
+          <h3>Sense</h3>
+          <p>Each agent sees the nearest food and the nearest hazard within 140 px — how close, how far ahead, and how far to the right — plus how near the boundary in front is and how much energy remains. Eight numbers, all relative to its own heading.</p>
+        </div>
+        <div class="prose-item">
+          <h3>Think</h3>
+          <p>A network of 8 inputs, 10 hidden neurons, and 2 outputs (112 weights total) maps those readings into steering and throttle. Moving spends energy, food restores it, hazards drain it, and an agent at zero is out for the rest of the generation.</p>
+        </div>
+        <div class="prose-item">
+          <h3>Evolve</h3>
+          <p>After 600 steps the two best genomes pass through unchanged; the remaining 38 are bred from tournament winners by uniform crossover and small mutations. With selection switched off, parents are drawn uniformly at random and no elites are kept — over 8 seeds and 150 generations, evolved populations average 13.39 food per agent versus 0.98 without selection (13.7×).</p>
+        </div>
+        <div class="prose-item">
+          <h3>Same bits</h3>
+          <p>Both engines share a hand-written PRNG, use softsign instead of <code>tanh</code>, and turn by Cayley rotation instead of <code>cos</code> and <code>sin</code>, because IEEE 754 defines arithmetic exactly but not transcendental functions. The test suite replays a golden trace from Python through this browser engine and compares every double.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
-<footer class="demo-foot">
-  <div class="wrap demo-foot-inner">
-    <p>Built by <a href="https://brettadams.ca/">Brett Adams</a> · <a href="https://github.com/brettadams0/neuronet-arena">MIT-licensed source</a> · No frameworks, no build step.</p>
-    <p class="footer-links">
-      <a href="https://github.com/brettadams0">GitHub</a>
-      <a href="https://www.linkedin.com/in/bretta/">LinkedIn</a>
-    </p>
+<footer class="ba-next" data-offer-slot="neuronet-arena">
+  <div class="next-inner">
+    <div class="next-project">
+      <span class="next-label">Next world</span>
+      <a class="next-link" href="/border-waits/">border-waits · Turn the clock <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="next-links">
+      <a href="/#neuronet-arena">All projects</a>
+      <a href="https://github.com/brettadams0/neuronet-arena">MIT source</a>
+      <a href="https://brettadams.ca/#contact">Contact</a>
+    </div>
   </div>
 </footer>
 
-<noscript><p class="wrap">The simulation runs in JavaScript; with it disabled there is nothing to show here but the description above.</p></noscript>
 </body>
 </html>

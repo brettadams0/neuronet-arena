@@ -1087,6 +1087,7 @@ html.no-js .next-privacy {
 .next-link {
   display: inline-flex;
   align-items: center;
+  gap: var(--ba-s8);
   min-height: 2.75rem;
   font-family: var(--ba-display);
   font-weight: 500;

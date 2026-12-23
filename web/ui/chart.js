@@ -125,9 +125,11 @@ export class SplitChart {
 
     if (data.length === 0) {
       svg.append(el("line", { x1: M.left, x2: M.left + pw, y1: M.top + ph, y2: M.top + ph, class: "chart-grid" }));
-      const t = el("text", { x: M.left, y: M.top + ph / 2, class: "chart-empty" });
-      t.textContent = "Awaiting gen 0";
-      svg.append(t);
+      const line1 = el("text", { x: M.left, y: M.top + ph / 2 - 10, class: "chart-empty" });
+      line1.textContent = "Plots mean food / agent";
+      const line2 = el("text", { x: M.left, y: M.top + ph / 2 + 12, class: "chart-empty" });
+      line2.textContent = "on (lime) vs off (blue)";
+      svg.append(line1, line2);
       this.tip.hidden = true;
       return;
     }

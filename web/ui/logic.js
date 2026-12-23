@@ -98,3 +98,237 @@ export function tipPlacement(top, bottom, height, chartHeight, gap = 8) {
   const mid = (top + bottom) / 2 - height / 2;
   return { y: Math.max(0, Math.min(chartHeight - height, mid)), side: true };
 }
+
+/**
+ * Clamp a divider percentage into an integer in [0, 100].
+ * @param {number} value
+ * @returns {number}
+ */
+export function clampSplit(value) {
+  if (!Number.isFinite(value)) return 50;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+/**
+ * Pixel x-coordinate of the split seam inside a canvas of width `canvasWidth`.
+ * Guaranteed 0 at 0% and `canvasWidth` at 100%.
+ * @param {number} canvasWidth
+ * @param {number} percent integer in [0, 100]
+ * @returns {number}
+ */
+export function splitPixel(canvasWidth, percent) {
+  const p = clampSplit(percent);
+  if (p <= 0) return 0;
+  if (p >= 100) return canvasWidth;
+  return Math.round((canvasWidth * p) / 100);
+}
+
+/**
+ * Uniform letterbox transform fitting a world of (worldW × worldH) inside a
+ * canvas of (canvasW × canvasH) without distorting circles.
+ * @param {number} canvasW
+ * @param {number} canvasH
+ * @param {number} worldW
+ * @param {number} worldH
+ * @returns {{ scale: number, offsetX: number, offsetY: number }}
+ */
+export function fitWorld(canvasW, canvasH, worldW, worldH) {
+  if (!(canvasW > 0) || !(canvasH > 0)) return { scale: 1, offsetX: 0, offsetY: 0 };
+  const scale = Math.min(canvasW / worldW, canvasH / worldH);
+  return {
+    scale,
+    offsetX: (canvasW - worldW * scale) / 2,
+    offsetY: (canvasH - worldH * scale) / 2,
+  };
+}
+
+/**
+ * Keep two SVG end-of-line labels separated by at least `minGap` pixels inside
+ * [top, bottom], preserving their vertical order.
+ * @param {number} yA
+ * @param {number} yB
+ * @param {number} minGap
+ * @param {number} top
+ * @param {number} bottom
+ * @returns {[number, number]}
+ */
+export function separateLabels(yA, yB, minGap, top, bottom) {
+  let a = Math.max(top, Math.min(bottom, yA));
+  let b = Math.max(top, Math.min(bottom, yB));
+  const diff = b - a;
+  if (Math.abs(diff) >= minGap) return [a, b];
+  const mid = (a + b) / 2;
+  const aFirst = a <= b;
+  let hi = mid - minGap / 2;
+  let lo = mid + minGap / 2;
+  if (hi < top) {
+    hi = top;
+    lo = Math.min(bottom, top + minGap);
+  } else if (lo > bottom) {
+    lo = bottom;
+    hi = Math.max(top, bottom - minGap);
+  }
+  return aFirst ? [hi, lo] : [lo, hi];
+}
+
+/**
+ * Target step index for a generation paced to last at least `minGenMs` during
+ * the Evolve burst. Returns `totalSteps` once `elapsedMs >= minGenMs`.
+ * @param {number} elapsedMs
+ * @param {number} totalSteps
+ * @param {number} minGenMs
+ * @returns {number}
+ */
+export function evolveTargetStep(elapsedMs, totalSteps, minGenMs) {
+  if (!(minGenMs > 0) || elapsedMs >= minGenMs) return totalSteps;
+  if (elapsedMs <= 0) return 0;
+  return Math.max(1, Math.min(totalSteps, Math.ceil((elapsedMs / minGenMs) * totalSteps)));
+}
+
+/**
+ * Clamp raw seed text from the seed input into an unsigned 32-bit integer.
+ * @param {string | number} raw
+ * @returns {number}
+ */
+export function resolveSeedInput(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(0xffffffff, Math.floor(n)));
+}
+
+/**
+ * Compare browser-computed generation stats against Python's expected stats.
+ * Returns the badge verdict, summary copy, and status text so UI messages
+ * always reflect the actual comparison result.
+ * @param {Readonly<Record<string, number>>} expect
+ * @param {Readonly<Record<string, number>>} got
+ * @param {readonly string[]} fields
+ * @param {number} generation
+ * @param {"check" | "replay"} [mode]
+ * @returns {{
+ *   allMatch: boolean,
+ *   mismatches: string[],
+ *   badge: "identical" | "mismatch",
+ *   summary: string,
+ *   status: string,
+ * }}
+ */
+export function evaluateParity(expect, got, fields, generation, mode = "check") {
+  /** @type {string[]} */
+  const mismatches = [];
+  for (const field of fields) {
+    if (got[field] !== expect[field]) mismatches.push(field.replace("_", " "));
+  }
+  const allMatch = mismatches.length === 0;
+  if (allMatch) {
+    return {
+      allMatch: true,
+      mismatches,
+      badge: "identical",
+      summary: `Generation ${generation}, replayed in this browser from Python's snapshot, matched every metric bit for bit.`,
+      status:
+        mode === "replay"
+          ? `Generation ${generation} matched Python bit for bit while replaying.`
+          : `Verified generation ${generation}: every value matches Python identically.`,
+    };
+  }
+  const list = mismatches.join(", ");
+  return {
+    allMatch: false,
+    mismatches,
+    badge: "mismatch",
+    summary: `Generation ${generation} differed from Python's recorded snapshot on: ${list}.`,
+    status: `Mismatch on generation ${generation}: browser differed from Python on ${list}.`,
+  };
+}
+
+/**
+ * Compute the next playback state when the primary Evolve/Pause/Play button
+ * is activated. Pausing during an Evolve burst preserves `evolving` so Play
+ * resumes evolving through `targetGen` instead of dropping to 1x.
+ * @param {{ paused: boolean, evolving: boolean, generation: number, stepIndex: number, historyLength: number }} s
+ * @param {number} targetGen
+ * @returns {{ paused: boolean, evolving: boolean, action: "pause" | "evolve" | "play" }}
+ */
+export function nextPrimaryState(s, targetGen) {
+  if (!s.paused) {
+    return {
+      paused: true,
+      evolving: s.evolving && s.generation < targetGen,
+      action: "pause",
+    };
+  }
+  if (s.evolving && s.generation < targetGen) {
+    return { paused: false, evolving: true, action: "evolve" };
+  }
+  if (s.generation < targetGen && s.historyLength === 0 && s.stepIndex === 0) {
+    return { paused: false, evolving: true, action: "evolve" };
+  }
+  return { paused: false, evolving: false, action: "play" };
+}
+
+/**
+ * Compute accessible label and ARIA attributes for the primary Evolve/Pause/Play
+ * button. Never disables the button while computing under reduced motion so
+ * keyboard focus never drops to <body>.
+ * @param {{ reducedComputing: boolean, paused: boolean, generation: number, stepIndex: number, historyLength: number }} s
+ * @returns {{ text: string, ariaBusy: "true" | null, ariaPressed: "true" | "false", disabled: false }}
+ */
+export function primaryButtonProps(s) {
+  if (s.reducedComputing) {
+    return { text: "Computing…", ariaBusy: "true", ariaPressed: "false", disabled: false };
+  }
+  if (!s.paused) {
+    return { text: "Pause", ariaBusy: null, ariaPressed: "true", disabled: false };
+  }
+  const atStart = s.generation === 0 && s.stepIndex === 0 && s.historyLength === 0;
+  return { text: atStart ? "Evolve" : "Play", ariaBusy: null, ariaPressed: "false", disabled: false };
+}
+
+/**
+ * Cancellation token guard for chunked reduced-motion computation. Calling
+ * `cancel()` immediately invalidates any in-flight slice (e.g. when a new seed
+ * is typed mid-compute).
+ */
+export function createComputeGuard() {
+  let token = 0;
+  let active = false;
+  return {
+    isActive: () => active,
+    begin() {
+      token += 1;
+      active = true;
+      return token;
+    },
+    /** @param {number} t */
+    isCurrent: (t) => active && t === token,
+    /** @param {number} t */
+    finish(t) {
+      if (t !== token) return false;
+      active = false;
+      return true;
+    },
+    cancel() {
+      const wasActive = active;
+      token += 1;
+      active = false;
+      return wasActive;
+    },
+  };
+}
+
+/**
+ * State update when prefers-reduced-motion becomes active mid-run: pauses
+ * autonomous loops cleanly while keeping `evolving` intact for any later step.
+ * @param {{ paused: boolean, evolving: boolean }} s
+ * @param {boolean} reduced
+ * @returns {{ shouldStop: boolean, paused: boolean, evolving: boolean }}
+ */
+export function applyReducedMotion(s, reduced) {
+  if (!reduced || s.paused) {
+    return { shouldStop: false, paused: s.paused, evolving: s.evolving };
+  }
+  return { shouldStop: true, paused: true, evolving: s.evolving };
+}
+
+

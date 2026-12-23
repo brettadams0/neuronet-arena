@@ -1,13 +1,18 @@
-// Food eaten per agent by generation: population mean and best agent, as an
-// SVG line chart with a crosshair tooltip. When the run was resumed from the
-// Python-trained snapshot, a hairline marks where the browser took over.
+// Two-line SVG chart: mean food per agent by generation for selection on (lime)
+// and selection off (blue), labelled at the ends of the lines, with no legend
+// or area fill. Keyboard and pointer inspection show exact generation values.
 
-import { tipPlacement } from "./logic.js";
+import { separateLabels, tipPlacement } from "./logic.js";
 
-/** @typedef {import("../src/simulation.js").GenerationStats} GenerationStats */
+/**
+ * @typedef {object} SplitPoint
+ * @property {number} generation
+ * @property {number} on
+ * @property {number} off
+ */
 
 const NS = "http://www.w3.org/2000/svg";
-const M = { left: 30, right: 10, top: 10, bottom: 22 };
+const M = { left: 32, right: 84, top: 14, bottom: 26 };
 
 /**
  * @param {string} tag
@@ -21,87 +26,92 @@ function el(tag, attrs = {}) {
 
 /** @param {number} max */
 function niceStep(max) {
-  const raw = max / 4;
+  const raw = max / 3;
   const mag = 10 ** Math.floor(Math.log10(raw));
   for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
   return 10 * mag;
 }
 
-export class Chart {
+export class SplitChart {
   /** @param {HTMLElement} container */
   constructor(container) {
     this.container = container;
-    /** @type {GenerationStats[]} */
-    this.history = [];
-    /** @type {number | null} */
-    this.handoff = null;
+    /** @type {SplitPoint[]} */
+    this.data = [];
     /** @type {number | null} */
     this.hover = null;
 
     this.svg = el("svg", { role: "img", tabindex: 0 });
-    this.svg.setAttribute("aria-label", "Food eaten per agent by generation. Use the arrow keys to read values.");
+    this.svg.setAttribute(
+      "aria-label",
+      "Mean food per agent by generation: selection on in lime, selection off in blue. Use arrow keys to read values.",
+    );
     container.append(this.svg);
+
     this.tip = document.createElement("div");
-    this.tip.className = "tooltip";
+    this.tip.className = "chart-tip";
     this.tip.hidden = true;
     container.append(this.tip);
 
     this.svg.addEventListener("pointermove", (e) => {
+      if (!this.data.length) return;
       const rect = this.svg.getBoundingClientRect();
       this.hover = this.indexAt(e.clientX - rect.left);
       this.render();
     });
     this.svg.addEventListener("pointerleave", () => {
+      if (this.hover === null) return;
       this.hover = null;
       this.render();
     });
     this.svg.addEventListener("keydown", (e) => {
-      if (!this.history.length) return;
-      const last = this.history.length - 1;
+      if (!this.data.length) return;
+      const last = this.data.length - 1;
       if (e.key === "ArrowLeft") this.hover = Math.max(0, (this.hover ?? last + 1) - 1);
       else if (e.key === "ArrowRight") this.hover = Math.min(last, (this.hover ?? -1) + 1);
+      else if (e.key === "Home") this.hover = 0;
+      else if (e.key === "End") this.hover = last;
       else if (e.key === "Escape") this.hover = null;
       else return;
       e.preventDefault();
       this.render();
     });
     this.svg.addEventListener("blur", () => {
+      if (this.hover === null) return;
       this.hover = null;
       this.render();
     });
     new ResizeObserver(() => this.render()).observe(container);
   }
 
-  /**
-   * @param {GenerationStats[]} history
-   * @param {number | null} handoff generation at which the browser took over
-   */
-  reset(history, handoff) {
-    this.history = history.slice();
-    this.handoff = handoff;
+  /** @param {SplitPoint[]} points */
+  reset(points) {
+    this.data = points.slice();
     this.hover = null;
     this.render();
   }
 
-  /** @param {GenerationStats} stats */
-  push(stats) {
-    this.history.push(stats);
+  /** @param {SplitPoint} point */
+  push(point) {
+    this.data.push(point);
     this.render();
   }
 
   get width() {
-    return this.container.clientWidth || 340;
+    return this.container.clientWidth || 268;
   }
 
   get height() {
-    return this.container.clientHeight || 170;
+    return this.container.clientHeight || 168;
   }
 
   /** @param {number} px */
   indexAt(px) {
-    const n = this.history.length;
+    const n = this.data.length;
     if (n === 0) return null;
-    const t = (px - M.left) / (this.width - M.left - M.right);
+    if (n === 1) return 0;
+    const pw = Math.max(1, this.width - M.left - M.right);
+    const t = (px - M.left) / pw;
     return Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
   }
 
@@ -109,98 +119,112 @@ export class Chart {
     const { svg, width: w, height: h } = this;
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     svg.replaceChildren();
-    const data = this.history;
-    const pw = w - M.left - M.right;
-    const ph = h - M.top - M.bottom;
+    const data = this.data;
+    const pw = Math.max(40, w - M.left - M.right);
+    const ph = Math.max(40, h - M.top - M.bottom);
 
-    if (data.length < 2) {
-      const t = el("text", { x: w / 2, y: h / 2, "text-anchor": "middle", class: "empty" });
-      t.textContent = "The curve starts once a generation finishes.";
-      svg.append(t);
+    if (data.length === 0) {
+      svg.append(el("line", { x1: M.left, x2: M.left + pw, y1: M.top + ph, y2: M.top + ph, class: "chart-grid" }));
+      const line1 = el("text", { x: M.left, y: M.top + ph / 2 - 10, class: "chart-empty" });
+      line1.textContent = "Plots mean food / agent";
+      const line2 = el("text", { x: M.left, y: M.top + ph / 2 + 12, class: "chart-empty" });
+      line2.textContent = "on (lime) vs off (blue)";
+      svg.append(line1, line2);
       this.tip.hidden = true;
       return;
     }
 
-    const peak = Math.max(5, ...data.map((d) => d.best));
+    const peak = Math.max(4, ...data.map((d) => Math.max(d.on, d.off)));
     const step = niceStep(peak);
     const yMax = Math.ceil(peak / step) * step;
     const n = data.length;
     /** @param {number} i */
-    const sx = (i) => M.left + (pw * i) / (n - 1);
+    const sx = (i) => (n === 1 ? M.left + pw * 0.15 : M.left + (pw * i) / (n - 1));
     /** @param {number} v */
     const sy = (v) => M.top + ph * (1 - v / yMax);
 
+    // Horizontal gridlines and y-axis labels.
     for (let v = 0; v <= yMax + 1e-9; v += step) {
-      svg.append(el("line", { x1: M.left, x2: M.left + pw, y1: sy(v), y2: sy(v), class: "grid" }));
-      const label = el("text", { x: M.left - 6, y: sy(v) + 3.5, "text-anchor": "end", class: "axis-label" });
-      label.textContent = String(v);
+      const y = sy(v);
+      svg.append(el("line", { x1: M.left, x2: M.left + pw, y1: y, y2: y, class: "chart-grid" }));
+      const label = el("text", { x: M.left - 6, y: y + 4.5, "text-anchor": "end", class: "chart-axis" });
+      label.textContent = String(Math.round(v));
       svg.append(label);
     }
-    const first = el("text", { x: M.left, y: h - 6, class: "axis-label" });
-    first.textContent = `gen ${data[0].generation}`;
-    const last = el("text", { x: M.left + pw, y: h - 6, "text-anchor": "end", class: "axis-label" });
-    last.textContent = String(data[n - 1].generation);
-    svg.append(first, last);
 
-    if (this.handoff !== null) {
-      const i = data.findIndex((d) => d.generation === this.handoff);
-      if (i > 0) {
-        const x = sx(i - 0.5);
-        svg.append(el("line", { x1: x, x2: x, y1: M.top, y2: M.top + ph, class: "handoff" }));
-        const tag = el("text", { x: x - 4, y: M.top + 9, "text-anchor": "end", class: "handoff-label" });
-        tag.textContent = "Python | browser";
-        svg.append(tag);
-      }
+    // X-axis endpoints.
+    const first = el("text", { x: M.left, y: h - 6, class: "chart-axis" });
+    first.textContent = `g${data[0].generation}`;
+    svg.append(first);
+    if (n > 1) {
+      const lastLabel = el("text", { x: M.left + pw, y: h - 6, "text-anchor": "end", class: "chart-axis" });
+      lastLabel.textContent = `g${data[n - 1].generation}`;
+      svg.append(lastLabel);
     }
 
-    /** @type {[keyof GenerationStats, string][]} */
-    const series = [["best", "s2"], ["mean", "s1"]];
-    for (const [field, cls] of series) {
-      const pts = data.map((d, i) => `${sx(i).toFixed(1)},${sy(d[field]).toFixed(1)}`).join(" ");
-      svg.append(el("polyline", { points: pts, class: cls }));
+    // Two lines, no fill: selection off first, selection on over it.
+    if (n > 1) {
+      const ptsOff = data.map((d, i) => `${sx(i).toFixed(1)},${sy(d.off).toFixed(1)}`).join(" ");
+      const ptsOn = data.map((d, i) => `${sx(i).toFixed(1)},${sy(d.on).toFixed(1)}`).join(" ");
+      svg.append(el("polyline", { points: ptsOff, fill: "none", class: "line-off" }));
+      svg.append(el("polyline", { points: ptsOn, fill: "none", class: "line-on" }));
     }
+
+    // End dots and direct end labels.
+    const last = data[n - 1];
+    const endX = sx(n - 1);
+    const yOnRaw = sy(last.on);
+    const yOffRaw = sy(last.off);
+    svg.append(el("circle", { cx: endX, cy: yOffRaw, r: 3.5, class: "dot-off" }));
+    svg.append(el("circle", { cx: endX, cy: yOnRaw, r: 3.5, class: "dot-on" }));
+
+    const [yOnLbl, yOffLbl] = separateLabels(yOnRaw, yOffRaw, 18, M.top + 8, M.top + ph - 4);
+    const lblOn = el("text", { x: endX + 7, y: yOnLbl + 4.5, class: "end-label-on" });
+    lblOn.textContent = `On ${last.on.toFixed(2)}`;
+    const lblOff = el("text", { x: endX + 7, y: yOffLbl + 4.5, class: "end-label-off" });
+    lblOff.textContent = `Off ${last.off.toFixed(2)}`;
+    svg.append(lblOn, lblOff);
 
     if (this.hover === null) {
       this.tip.hidden = true;
       return;
     }
+
     const d = data[this.hover];
     const x = sx(this.hover);
-    svg.append(el("line", { x1: x, x2: x, y1: M.top, y2: M.top + ph, class: "crosshair" }));
-    for (const [field, cls] of series) {
-      svg.append(el("circle", { cx: x, cy: sy(d[field]), r: 4, class: `dot ${cls}`, fill: `var(--series-${cls === "s1" ? 1 : 2})` }));
-    }
+    svg.append(el("line", { x1: x, x2: x, y1: M.top, y2: M.top + ph, class: "chart-crosshair" }));
+    svg.append(el("circle", { cx: x, cy: sy(d.off), r: 4.5, class: "dot-off" }));
+    svg.append(el("circle", { cx: x, cy: sy(d.on), r: 4.5, class: "dot-on" }));
 
     const tip = this.tip;
     tip.replaceChildren();
-    const gen = document.createElement("div");
-    gen.className = "t-gen";
-    gen.textContent = `generation ${d.generation}`;
-    tip.append(gen);
-    for (const [label, value, color] of /** @type {const} */ ([
-      ["mean", d.mean.toFixed(2), "var(--series-1)"],
-      ["best", String(d.best), "var(--series-2)"],
+    const head = document.createElement("div");
+    head.className = "tip-gen";
+    head.textContent = `Gen ${d.generation}`;
+    tip.append(head);
+
+    for (const [label, value, cls] of /** @type {const} */ ([
+      ["On", d.on.toFixed(2), "tip-on"],
+      ["Off", d.off.toFixed(2), "tip-off"],
     ])) {
       const row = document.createElement("div");
-      row.className = "t-row";
-      const key = document.createElement("i");
-      key.style.background = color;
-      const b = document.createElement("b");
-      b.textContent = value;
+      row.className = `tip-row ${cls}`;
       const name = document.createElement("span");
       name.textContent = label;
-      row.append(key, b, name);
+      const val = document.createElement("b");
+      val.textContent = value;
+      row.append(name, val);
       tip.append(row);
     }
+
     tip.hidden = false;
-    // Above the points if there is room inside the chart, else below, else beside.
-    const top = Math.min(sy(d.best), sy(d.mean));
-    const bottom = Math.max(sy(d.best), sy(d.mean));
+    const top = Math.min(sy(d.on), sy(d.off));
+    const bottom = Math.max(sy(d.on), sy(d.off));
     const place = tipPlacement(top, bottom, tip.offsetHeight, h);
     const left = x > w / 2;
     tip.classList.toggle("side-left", place.side && left);
     tip.classList.toggle("side-right", place.side && !left);
-    tip.style.left = `${place.side ? x + (left ? -10 : 10) : Math.max(50, Math.min(w - 50, x))}px`;
+    tip.style.left = `${place.side ? x + (left ? -10 : 10) : Math.max(54, Math.min(w - 54, x))}px`;
     tip.style.top = `${place.y}px`;
   }
 }

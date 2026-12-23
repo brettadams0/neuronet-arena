@@ -331,4 +331,28 @@ export function applyReducedMotion(s, reduced) {
   return { shouldStop: true, paused: true, evolving: s.evolving };
 }
 
+/**
+ * Clean y-axis step size from {1, 2, 5} × 10^k so gridlines stay evenly spaced
+ * without awkward half-integer rounding.
+ * @param {number} max
+ * @returns {number}
+ */
+export function niceStep(max) {
+  const raw = Math.max(1e-9, max) / 3;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  for (const m of [1, 2, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+
+/**
+ * Format a chart axis tick value accurately without rounding away decimals or
+ * showing floating-point representation noise.
+ * @param {number} value
+ * @returns {string}
+ */
+export function formatAxisValue(value) {
+  const clean = Math.abs(value) < 1e-12 ? 0 : Number(value.toPrecision(10));
+  return String(clean);
+}
+
 

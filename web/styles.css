@@ -378,7 +378,7 @@ code {
   border-right: 0;
 }
 
-.seg button:hover:not(:disabled) {
+.seg button:hover:not(:disabled):not([aria-checked="true"]) {
   color: var(--ba-text);
 }
 
@@ -542,10 +542,6 @@ code {
   height: 160px;
 }
 
-.chart-box:empty {
-  display: none;
-}
-
 .chart-box svg {
   display: block;
   width: 100%;
@@ -693,18 +689,20 @@ tbody td {
 
 /* -- No-JS fallback --------------------------------------------------------- */
 
-html.no-js .pond-tags,
-html.no-js .pond-seam,
-html.no-js .pond-seam-hit,
-html.no-js .pond-divider-bar,
-html.no-js .pond-controls,
-html.no-js .notes-gen,
-html.no-js .notes-stats,
-html.no-js .notes-chart,
-html.no-js #inspector,
-html.no-js #same-bits,
-html.no-js .next-privacy {
-  display: none;
+@media (scripting: none) {
+  .pond-tags,
+  .pond-seam,
+  .pond-seam-hit,
+  .pond-divider-bar,
+  .pond-controls,
+  .notes-gen,
+  .notes-stats,
+  .notes-chart,
+  #inspector,
+  #same-bits,
+  .next-privacy {
+    display: none;
+  }
 }
 
 .pond-noscript {
@@ -880,6 +878,7 @@ html.no-js .next-privacy {
   grid-template-columns: 1fr;
   gap: var(--ba-s8);
   margin: 0 0 var(--ba-s16);
+  min-height: 14.5rem;
 }
 
 .sense-row {
@@ -956,6 +955,7 @@ html.no-js .next-privacy {
 
 .agent-readout {
   margin: var(--ba-s12) 0 0;
+  min-height: 1.55em;
   font-size: var(--ba-fs-14);
   font-variant-numeric: tabular-nums;
   color: var(--ba-muted);
@@ -1244,19 +1244,6 @@ html.no-js .next-privacy {
     max-height: 980px;
   }
 
-  html.no-js .pond-hero {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: minmax(0, 1fr);
-    height: auto;
-    min-height: 0;
-    max-height: none;
-  }
-
-  html.no-js .pond-canvas-wrap {
-    aspect-ratio: 1200 / 630;
-    height: auto;
-  }
-
   .pond-stage {
     order: 0;
     grid-column: 1;
@@ -1370,5 +1357,20 @@ html.no-js .next-privacy {
 
   .parity-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+@media (min-width: 1024px) and (scripting: none) {
+  .pond-hero {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .pond-canvas-wrap {
+    aspect-ratio: 1200 / 630;
+    height: auto;
   }
 }

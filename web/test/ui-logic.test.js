@@ -177,13 +177,16 @@ test("growth metadata, JSON-LD WebApplication, telemetry adapter and privacy dis
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const telemetrySrc = readFileSync(new URL("../telemetry.js", import.meta.url), "utf8");
 
-  assert.match(telemetrySrc, /^\/\* ba-telemetry v1 \*\//);
+  assert.match(telemetrySrc, /^\/\* ba-telemetry v2 \*\//);
+  assert.match(telemetrySrc, /No analytics are running on this page\./);
   assert.match(html, /<script src="\.\/telemetry\.js" defer><\/script>/);
   assert.match(html, /data-ba-page="demo-neuronet-arena"/);
   assert.match(html, /data-ba-telemetry="none"/);
   assert.match(html, /data-privacy-choices/);
+  assert.match(html, /No analytics are running on this page\./);
   assert.match(html, /Allow analytics/);
   assert.match(html, /Decline analytics/);
+  assert.doesNotMatch(html, /override this setting/i);
   assert.match(html, /Read the experiment/);
 
   const ldMatch = /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(html);

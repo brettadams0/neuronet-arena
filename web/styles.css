@@ -74,6 +74,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -1162,6 +1166,10 @@ html.no-js .next-privacy {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ba-s8);
+}
+
+.privacy-actions:not(:has(:not([hidden]))) {
+  display: none;
 }
 
 .privacy-btn[aria-pressed="true"] {

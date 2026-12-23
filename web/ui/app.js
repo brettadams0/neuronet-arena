@@ -27,8 +27,6 @@ import {
 } from "./logic.js";
 import { SplitView } from "./split-view.js";
 
-document.documentElement.classList.remove("no-js");
-
 /** @typedef {import("../src/simulation.js").GenerationStats} GenerationStats */
 /** @typedef {import("../src/snapshot.js").Snapshot} Snapshot */
 /** @typedef {import("./chart.js").SplitPoint} SplitPoint */

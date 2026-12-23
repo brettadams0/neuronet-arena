@@ -2,7 +2,7 @@
 // and selection off (blue), labelled at the ends of the lines, with no legend
 // or area fill. Keyboard and pointer inspection show exact generation values.
 
-import { separateLabels, tipPlacement } from "./logic.js";
+import { formatAxisValue, niceStep, separateLabels, tipPlacement } from "./logic.js";
 
 /**
  * @typedef {object} SplitPoint
@@ -22,14 +22,6 @@ function el(tag, attrs = {}) {
   const node = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   return node;
-}
-
-/** @param {number} max */
-function niceStep(max) {
-  const raw = max / 3;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
-  return 10 * mag;
 }
 
 export class SplitChart {
@@ -144,11 +136,13 @@ export class SplitChart {
     const sy = (v) => M.top + ph * (1 - v / yMax);
 
     // Horizontal gridlines and y-axis labels.
-    for (let v = 0; v <= yMax + 1e-9; v += step) {
+    const steps = Math.round(yMax / step);
+    for (let i = 0; i <= steps; i++) {
+      const v = i * step;
       const y = sy(v);
       svg.append(el("line", { x1: M.left, x2: M.left + pw, y1: y, y2: y, class: "chart-grid" }));
       const label = el("text", { x: M.left - 6, y: y + 4.5, "text-anchor": "end", class: "chart-axis" });
-      label.textContent = String(Math.round(v));
+      label.textContent = formatAxisValue(v);
       svg.append(label);
     }
 

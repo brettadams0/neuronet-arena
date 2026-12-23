@@ -17,8 +17,10 @@ import {
   evaluateParity,
   evolveTargetStep,
   fitWorld,
+  formatAxisValue,
   nearestAgent,
   nextPrimaryState,
+  niceStep,
   pickRadius,
   primaryButtonProps,
   resolveSeedInput,
@@ -316,6 +318,34 @@ test("growth metadata, JSON-LD WebApplication, telemetry adapter, hidden buttons
   for (const forbidden of ["aggregateRating", "review", "offers", "Product", "FAQPage"]) {
     assert.equal(Object.hasOwn(ld, forbidden), false, `unexpected JSON-LD key ${forbidden}`);
   }
+});
+
+test("niceStep and formatAxisValue produce evenly spaced, unrounded chart axis ticks", () => {
+  assert.equal(niceStep(4), 2);
+  assert.equal(niceStep(6), 2);
+  assert.equal(niceStep(6.8), 5);
+  assert.equal(niceStep(7.5), 5);
+  assert.equal(niceStep(13.5), 5);
+  assert.equal(niceStep(24), 10);
+
+  // Every tick label for any realistic peak (>= 4) matches its exact gridline value.
+  for (const peak of [4, 5.5, 6.2, 6.8, 7.5, 10.1, 13.5, 21.4, 34]) {
+    const step = niceStep(peak);
+    const yMax = Math.ceil(peak / step) * step;
+    const count = Math.round(yMax / step);
+    const labels = [];
+    for (let i = 0; i <= count; i++) labels.push(formatAxisValue(i * step));
+    assert.deepEqual(
+      labels.map(Number),
+      Array.from({ length: count + 1 }, (_, i) => i * step),
+      `peak=${peak}`,
+    );
+  }
+
+  // Fractional values are formatted cleanly instead of rounded to integers.
+  assert.equal(formatAxisValue(0), "0");
+  assert.equal(formatAxisValue(2.5), "2.5");
+  assert.equal(formatAxisValue(0.1 + 0.2), "0.3");
 });
 
 

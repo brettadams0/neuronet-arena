@@ -12,12 +12,15 @@ import { ArenaView, POND_PALETTE } from "./arena-view.js";
 import { BrainView } from "./brain-view.js";
 import { SplitChart } from "./chart.js";
 import {
+  applyReducedMotion,
   clampSplit,
+  createComputeGuard,
   evaluateParity,
   evolveTargetStep,
   nearestAgent,
   nextPrimaryState,
   pickRadius,
+  primaryButtonProps,
   resolveSeedInput,
   rovingIndex,
   undoTarget,
@@ -159,7 +162,6 @@ const state = {
   evolveGenStart: 0,
   reducedComputing: false,
   reducedTimer: 0,
-  computeToken: 0,
   /** @type {number | null} locked agent index in both worlds, or null for leader */
   focus: null,
   /** @type {"on" | "off"} which world's brain and senses are shown in Section 2 */
@@ -214,22 +216,21 @@ function isReducedMotion() {
   return REDUCED_QUERY.matches;
 }
 
+const computeGuard = createComputeGuard();
+
 function updatePrimaryButton() {
-  if (state.reducedComputing) {
-    ui.evolve.textContent = "Computing…";
-    ui.evolve.setAttribute("aria-busy", "true");
-    ui.evolve.setAttribute("aria-pressed", "false");
-    return;
-  }
-  ui.evolve.removeAttribute("aria-busy");
-  if (!state.paused) {
-    ui.evolve.textContent = "Pause";
-    ui.evolve.setAttribute("aria-pressed", "true");
-    return;
-  }
-  const atStart = state.simOn.generation === 0 && state.simOn.stepIndex === 0 && state.history.length === 0;
-  ui.evolve.textContent = atStart ? "Evolve" : "Play";
-  ui.evolve.setAttribute("aria-pressed", "false");
+  const props = primaryButtonProps({
+    reducedComputing: computeGuard.isActive(),
+    paused: state.paused,
+    generation: state.simOn.generation,
+    stepIndex: Math.max(state.simOn.stepIndex, state.simOff.stepIndex),
+    historyLength: state.history.length,
+  });
+  ui.evolve.textContent = props.text;
+  ui.evolve.disabled = props.disabled;
+  ui.evolve.setAttribute("aria-pressed", props.ariaPressed);
+  if (props.ariaBusy) ui.evolve.setAttribute("aria-busy", props.ariaBusy);
+  else ui.evolve.removeAttribute("aria-busy");
 }
 
 function updateTakeaway() {
@@ -428,20 +429,20 @@ function cancelReducedCompute() {
     clearTimeout(state.reducedTimer);
     state.reducedTimer = 0;
   }
-  state.computeToken += 1;
+  computeGuard.cancel();
   state.reducedComputing = false;
 }
 
 function schedulePondLoop() {
-  if (isReducedMotion()) {
-    if (!state.paused) {
-      state.paused = true;
-      stopPondLoop();
-      updatePrimaryButton();
-    }
+  const rm = applyReducedMotion(state, isReducedMotion());
+  if (rm.shouldStop) {
+    state.paused = rm.paused;
+    state.evolving = rm.evolving;
+    stopPondLoop();
+    updatePrimaryButton();
     return;
   }
-  if (state.pondRaf || state.paused || !state.pondVisible || document.hidden) return;
+  if (isReducedMotion() || state.pondRaf || state.paused || !state.pondVisible || document.hidden) return;
   state.pondRaf = requestAnimationFrame(pondFrame);
 }
 
@@ -501,8 +502,8 @@ function pondFrame(now) {
  * and the finished chart without running any animation loop.
  */
 function runReducedEvolve() {
-  if (state.reducedComputing) return;
-  const token = ++state.computeToken;
+  if (computeGuard.isActive()) return;
+  const token = computeGuard.begin();
   state.reducedComputing = true;
   state.paused = true;
   state.evolving = false;
@@ -511,7 +512,7 @@ function runReducedEvolve() {
 
   const slice = () => {
     state.reducedTimer = 0;
-    if (token !== state.computeToken) return;
+    if (!computeGuard.isCurrent(token)) return;
     const t0 = performance.now();
     while (performance.now() - t0 < SIM_BUDGET_MS) {
       if (state.simOn.generation < EVOLVE_TARGET_GEN) {
@@ -524,6 +525,7 @@ function runReducedEvolve() {
         if (state.simOn.done && state.simOff.done) break;
         stepPair();
       } else {
+        if (!computeGuard.finish(token)) return;
         state.reducedComputing = false;
         drawPond();
         drawInspector();
@@ -717,6 +719,7 @@ ui.followLeader.addEventListener("click", () => {
  * @property {number} seed
  * @property {string} seedText
  * @property {number | null} focus
+ * @property {boolean} evolving
  */
 
 /** @returns {RunSnapshot} */
@@ -728,6 +731,7 @@ function captureRun() {
     seed: state.seed,
     seedText: state.seedText,
     focus: state.focus,
+    evolving: state.evolving && state.simOn.generation < EVOLVE_TARGET_GEN,
   };
 }
 
@@ -742,7 +746,7 @@ function restoreRun(snap) {
   state.seedText = snap.seedText;
   ui.seed.value = snap.seedText;
   state.focus = snap.focus;
-  state.evolving = false;
+  state.evolving = snap.evolving && snap.simOn.generation < EVOLVE_TARGET_GEN;
   state.paused = true;
   splitView.clearTrails();
   syncHistoryUI();
@@ -1090,13 +1094,14 @@ ui.trainedPlay.addEventListener("click", () => {
 // -- visibility, reduced-motion & viewport observers --------------------------
 
 function onReducedMotionChange() {
-  if (!isReducedMotion()) return;
-  if (!state.paused) {
-    state.paused = true;
+  const rm = applyReducedMotion(state, isReducedMotion());
+  if (rm.shouldStop) {
+    state.paused = rm.paused;
+    state.evolving = rm.evolving;
     stopPondLoop();
     updatePrimaryButton();
   }
-  if (trained.playing) {
+  if (isReducedMotion() && trained.playing) {
     trained.playing = false;
     stopTrainedLoop();
     ui.trainedPlay.textContent = "Replay trained population";

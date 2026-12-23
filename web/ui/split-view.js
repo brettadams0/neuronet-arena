@@ -8,6 +8,7 @@ import {
   clearTrail,
   createTrailState,
   drawArenaScene,
+  recordTrail,
 } from "./arena-view.js";
 import { fitWorld, splitPixel } from "./logic.js";
 
@@ -50,11 +51,13 @@ export class SplitView {
     /** @type {(() => void) | null} */
     this.onresize = null;
     this.resize();
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => this.resize()).observe(canvas);
+    }
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min((typeof window !== "undefined" ? window.devicePixelRatio : 1) || 1, 2);
     const cssW = this.canvas.clientWidth || this.worldW;
     const cssH = this.canvas.clientHeight || Math.round((cssW * this.worldH) / this.worldW);
     const w = Math.max(1, Math.round(cssW * dpr));
@@ -116,6 +119,11 @@ export class SplitView {
     const w = canvas.width;
     const h = canvas.height;
     const splitPx = splitPixel(w, splitPercent);
+
+    // Keep both trails synchronized even when one half is fully clipped out
+    // at divider 0 or 100, so moving the divider immediately shows its trail.
+    recordTrail(this.trailOn, simOn, opts.focusOn);
+    recordTrail(this.trailOff, simOff, opts.focusOff);
 
     if (splitPx <= 0) {
       drawArenaScene(

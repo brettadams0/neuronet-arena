@@ -335,6 +335,11 @@ code {
   cursor: not-allowed;
 }
 
+.btn[hidden],
+.btn-link[hidden] {
+  display: none;
+}
+
 .btn-primary {
   background: var(--ba-link);
   color: var(--ba-on-link);

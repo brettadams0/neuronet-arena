@@ -5,17 +5,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { makeConfig } from "../src/config.js";
+import { Simulation } from "../src/simulation.js";
 import { fromSnapshot } from "../src/snapshot.js";
 import {
   MIN_PICK_CSS_PX,
   MIN_PICK_WORLD_PX,
+  applyReducedMotion,
   clampSplit,
+  createComputeGuard,
   evaluateParity,
   evolveTargetStep,
   fitWorld,
   nearestAgent,
   nextPrimaryState,
   pickRadius,
+  primaryButtonProps,
   resolveSeedInput,
   rovingIndex,
   separateLabels,
@@ -23,6 +28,7 @@ import {
   tipPlacement,
   undoTarget,
 } from "../ui/logic.js";
+import { SplitView } from "../ui/split-view.js";
 
 test("the pick radius is never under 22 CSS px, nor under 24 world px", () => {
   for (const css of [320, 358, 640, 900, 960, 1400, 1920]) {
@@ -161,20 +167,124 @@ test("nextPrimaryState preserves evolving across pause and resumes evolving on P
   assert.deepEqual(resumedAfter, { paused: false, evolving: false, action: "play" });
 });
 
-test("resolveSeedInput clamps seed strings and reduced-motion compute stays cancellable without disabling Evolve", () => {
+test("reduced-motion compute guard cancels stale slices, keeps button focusable, and stops loops on toggle", () => {
   assert.equal(resolveSeedInput("7"), 7);
   assert.equal(resolveSeedInput("-5"), 0);
   assert.equal(resolveSeedInput("99999999999"), 0xffffffff);
   assert.equal(resolveSeedInput("abc"), 0);
 
-  const appSrc = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
-  assert.doesNotMatch(appSrc, /ui\.evolve\.disabled\s*=\s*true/);
-  assert.match(appSrc, /cancelReducedCompute\(\)/);
-  assert.match(appSrc, /REDUCED_QUERY\.addEventListener\("change"/);
+  // Computing under reduced motion must keep the button enabled (aria-busy only) so focus never drops.
+  const computingBtn = primaryButtonProps({
+    reducedComputing: true,
+    paused: true,
+    generation: 3,
+    stepIndex: 100,
+    historyLength: 3,
+  });
+  assert.equal(computingBtn.text, "Computing…");
+  assert.equal(computingBtn.ariaBusy, "true");
+  assert.equal(computingBtn.disabled, false);
+
+  // Typing a new seed mid-compute cancels the active token so stale slices are ignored.
+  const guard = createComputeGuard();
+  const t1 = guard.begin();
+  assert.equal(guard.isActive(), true);
+  assert.equal(guard.isCurrent(t1), true);
+  assert.equal(guard.cancel(), true);
+  assert.equal(guard.isActive(), false);
+  assert.equal(guard.isCurrent(t1), false);
+  assert.equal(guard.finish(t1), false);
+
+  const t2 = guard.begin();
+  assert.equal(guard.isCurrent(t2), true);
+  assert.equal(guard.finish(t2), true);
+  assert.equal(guard.isActive(), false);
+
+  // Turning reduced motion on mid-run stops playback and flips button from Pause to Play.
+  const running = { paused: false, evolving: true };
+  assert.equal(
+    primaryButtonProps({ reducedComputing: false, ...running, generation: 5, stepIndex: 120, historyLength: 5 }).text,
+    "Pause",
+  );
+  const rm = applyReducedMotion(running, true);
+  assert.deepEqual(rm, { shouldStop: true, paused: true, evolving: true });
+  assert.equal(
+    primaryButtonProps({ reducedComputing: false, ...rm, generation: 5, stepIndex: 120, historyLength: 5 }).text,
+    "Play",
+  );
 });
 
-test("growth metadata, JSON-LD WebApplication, telemetry adapter and privacy disclosure match contract", () => {
+test("undo preserves evolving state so Play resumes Evolve after Restart + Undo", () => {
+  const beforeRestart = { generation: 6, stepIndex: 120, historyLength: 6, evolving: true };
+  const kept = undoTarget(null, beforeRestart, beforeRestart.historyLength);
+  assert.ok(kept);
+  assert.equal(kept.evolving, true);
+  const afterUndo = { paused: true, ...kept };
+  const resumed = nextPrimaryState(afterUndo, 24);
+  assert.deepEqual(resumed, { paused: false, evolving: true, action: "evolve" });
+});
+
+test("SplitView records both trails even when one side is clipped at divider 0 or 100", () => {
+  const noop = () => {};
+  const ctx = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    setTransform: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    arc: noop,
+    closePath: noop,
+    fill: noop,
+    stroke: noop,
+    save: noop,
+    restore: noop,
+    rect: noop,
+    clip: noop,
+  };
+  const canvas = /** @type {unknown} */ ({
+    width: 960,
+    height: 600,
+    clientWidth: 960,
+    clientHeight: 600,
+    dataset: {},
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
+  });
+
+  const simOn = new Simulation(makeConfig({ selection: "tournament" }), 1);
+  const simOff = new Simulation(makeConfig({ selection: "random" }), 1);
+  simOn.beginGeneration();
+  simOff.beginGeneration();
+
+  const view = new SplitView(/** @type {HTMLCanvasElement} */ (canvas), 960, 600);
+  // Play 10 steps with divider at 100 (selection-off side clipped out).
+  for (let s = 0; s <= 10; s++) {
+    view.draw(simOn, simOff, 100, { leaderOn: 0, leaderOff: 0, focusOn: 0, focusOff: 0 });
+    if (s < 10) {
+      simOn.step();
+      simOff.step();
+    }
+  }
+  assert.ok(view.trailOn.points.length >= 2, "selection-on trail recorded");
+  assert.deepEqual(view.trailOff.points, view.trailOn.points, "selection-off trail matches while clipped at 100");
+
+  // Move divider to 0 and step 5 more times: selection-on trail must stay in sync too.
+  for (let s = 0; s < 5; s++) {
+    simOn.step();
+    simOff.step();
+    view.draw(simOn, simOff, 0, { leaderOn: 0, leaderOff: 0, focusOn: 0, focusOff: 0 });
+  }
+  assert.deepEqual(view.trailOn.points, view.trailOff.points, "selection-on trail stays in sync while clipped at 0");
+});
+
+test("growth metadata, JSON-LD WebApplication, telemetry adapter, hidden buttons and no-JS attribution match contract", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   const telemetrySrc = readFileSync(new URL("../telemetry.js", import.meta.url), "utf8");
 
   assert.match(telemetrySrc, /^\/\* ba-telemetry v2 \*\//);
@@ -188,6 +298,9 @@ test("growth metadata, JSON-LD WebApplication, telemetry adapter and privacy dis
   assert.match(html, /Decline analytics/);
   assert.doesNotMatch(html, /override this setting/i);
   assert.match(html, /Read the experiment/);
+  assert.match(html, /controlled experiment results from the Python engine/);
+  assert.doesNotMatch(html, /from the Python and JS engines/);
+  assert.match(css, /\.btn\[hidden\][\s\S]*?display:\s*none/);
 
   const ldMatch = /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(html);
   assert.ok(ldMatch, "JSON-LD script missing");

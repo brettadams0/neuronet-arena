@@ -267,3 +267,68 @@ export function nextPrimaryState(s, targetGen) {
   return { paused: false, evolving: false, action: "play" };
 }
 
+/**
+ * Compute accessible label and ARIA attributes for the primary Evolve/Pause/Play
+ * button. Never disables the button while computing under reduced motion so
+ * keyboard focus never drops to <body>.
+ * @param {{ reducedComputing: boolean, paused: boolean, generation: number, stepIndex: number, historyLength: number }} s
+ * @returns {{ text: string, ariaBusy: "true" | null, ariaPressed: "true" | "false", disabled: false }}
+ */
+export function primaryButtonProps(s) {
+  if (s.reducedComputing) {
+    return { text: "Computing…", ariaBusy: "true", ariaPressed: "false", disabled: false };
+  }
+  if (!s.paused) {
+    return { text: "Pause", ariaBusy: null, ariaPressed: "true", disabled: false };
+  }
+  const atStart = s.generation === 0 && s.stepIndex === 0 && s.historyLength === 0;
+  return { text: atStart ? "Evolve" : "Play", ariaBusy: null, ariaPressed: "false", disabled: false };
+}
+
+/**
+ * Cancellation token guard for chunked reduced-motion computation. Calling
+ * `cancel()` immediately invalidates any in-flight slice (e.g. when a new seed
+ * is typed mid-compute).
+ */
+export function createComputeGuard() {
+  let token = 0;
+  let active = false;
+  return {
+    isActive: () => active,
+    begin() {
+      token += 1;
+      active = true;
+      return token;
+    },
+    /** @param {number} t */
+    isCurrent: (t) => active && t === token,
+    /** @param {number} t */
+    finish(t) {
+      if (t !== token) return false;
+      active = false;
+      return true;
+    },
+    cancel() {
+      const wasActive = active;
+      token += 1;
+      active = false;
+      return wasActive;
+    },
+  };
+}
+
+/**
+ * State update when prefers-reduced-motion becomes active mid-run: pauses
+ * autonomous loops cleanly while keeping `evolving` intact for any later step.
+ * @param {{ paused: boolean, evolving: boolean }} s
+ * @param {boolean} reduced
+ * @returns {{ shouldStop: boolean, paused: boolean, evolving: boolean }}
+ */
+export function applyReducedMotion(s, reduced) {
+  if (!reduced || s.paused) {
+    return { shouldStop: false, paused: s.paused, evolving: s.evolving };
+  }
+  return { shouldStop: true, paused: true, evolving: s.evolving };
+}
+
+

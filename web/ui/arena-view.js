@@ -78,6 +78,29 @@ export function clearTrail(trail) {
 }
 
 /**
+ * Record the followed agent's current position into `trail` (idempotent per
+ * position, O(1)). Called for both halves of SplitView even when one half is
+ * clipped out at divider 0 or 100 so sliding the divider reveals its full trail.
+ * @param {TrailState} trail
+ * @param {Simulation} sim
+ * @param {number} focus
+ */
+export function recordTrail(trail, sim, focus) {
+  const focused = focus >= 0 ? sim.agents[focus] : undefined;
+  if (!focused) return;
+  if (trail.owner !== focus || trail.generation !== sim.generation) {
+    trail.points.length = 0;
+    trail.owner = focus;
+    trail.generation = sim.generation;
+  }
+  const last = trail.points[trail.points.length - 1];
+  if (!last || last[0] !== focused.x || last[1] !== focused.y) {
+    trail.points.push([focused.x, focused.y]);
+    if (trail.points.length > TRAIL_LIMIT) trail.points.shift();
+  }
+}
+
+/**
  * @param {CanvasRenderingContext2D} ctx
  * @param {Agent} a
  * @param {string} color
@@ -228,16 +251,7 @@ export function drawArenaScene(
   // Trail, vision radius, and sight lines for the followed agent.
   const focused = focus >= 0 ? sim.agents[focus] : undefined;
   if (focused) {
-    if (trail.owner !== focus || trail.generation !== sim.generation) {
-      trail.points.length = 0;
-      trail.owner = focus;
-      trail.generation = sim.generation;
-    }
-    const last = trail.points[trail.points.length - 1];
-    if (!last || last[0] !== focused.x || last[1] !== focused.y) {
-      trail.points.push([focused.x, focused.y]);
-      if (trail.points.length > TRAIL_LIMIT) trail.points.shift();
-    }
+    recordTrail(trail, sim, focus);
     if (trail.points.length > 1) {
       ctx.strokeStyle = palette.trail;
       ctx.lineWidth = 1.75 / scale;

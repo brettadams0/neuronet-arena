@@ -78,6 +78,11 @@
   display: none !important;
 }
 
+.ba-bar a,
+.ba-bar summary {
+  min-inline-size: 2.75rem;
+}
+
 html, body {
   margin: 0;
   padding: 0;
